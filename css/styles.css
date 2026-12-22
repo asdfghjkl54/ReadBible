@@ -972,6 +972,180 @@ button { cursor: pointer; }
   color: var(--cta-ink);
 }
 
+/* Blue Letter Bible–Style Stacked Interlinear Word Blocks for TR Parsed */
+.il-verse-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.il-table-btn {
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 2px 9px;
+  font-family: var(--font-inter);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.il-table-btn:hover {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  border-color: transparent;
+}
+
+.il-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 6px;
+  align-items: stretch;
+}
+
+.il-word {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 64px;
+  padding: 6px 9px 6px;
+  border-radius: 10px;
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, transform 120ms ease;
+}
+
+.il-word:hover,
+.il-word:active {
+  border-color: var(--ink);
+  transform: translateY(-1px);
+}
+
+.il-gk {
+  font-family: "Gentium Plus", "Palatino Linotype", "Book Antiqua", "New York", ui-serif, Georgia, serif;
+  font-size: calc(var(--reading-size) + 1px);
+  font-weight: 500;
+  line-height: 1.25;
+  color: var(--ink);
+}
+
+.il-pron {
+  font-family: var(--font-inter);
+  font-size: 11px;
+  line-height: 1.2;
+  color: var(--ink-muted);
+}
+
+.il-morph {
+  font-family: var(--font-inter);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ink-focus-num);
+  margin-top: 1px;
+}
+
+.il-strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10px;
+  line-height: 1.2;
+  color: var(--ink-graphite);
+}
+
+html[data-manuscript] .il-word {
+  background: rgba(248, 240, 222, 0.72);
+  border-color: rgba(92, 56, 22, 0.18);
+}
+
+html[data-manuscript] .il-morph {
+  color: #8f2d1e;
+}
+
+/* BLB Interlinear Table inside Sheet */
+.il-ref-box {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 12px 14px;
+  margin-bottom: 14px;
+}
+
+.il-ref-text {
+  font-family: var(--reading-font);
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: var(--ink);
+  margin-bottom: 10px;
+  word-break: keep-all;
+}
+
+.il-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.il-table th {
+  text-align: left;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  padding: 6px 6px 8px;
+  border-bottom: 1px solid var(--hairline-strong);
+}
+
+.il-table td {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+}
+
+.il-table tr.il-tr-row {
+  cursor: pointer;
+}
+
+.il-table tr.il-tr-row:hover td {
+  background: var(--bg);
+}
+
+.il-td-gk {
+  font-family: "Gentium Plus", "Palatino Linotype", "New York", Georgia, serif;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.il-td-pron {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
+.il-td-strong {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11.5px;
+  color: var(--ink-focus-num);
+  white-space: nowrap;
+}
+
+.il-td-morph {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-heading);
+  line-height: 1.45;
+}
+
+.il-td-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  margin-top: 2px;
+}
+
 .testament-notice {
   display: flex;
   align-items: center;

@@ -781,6 +781,30 @@
   const HEBREW_RE = /[\u0590-\u05FF]/;
   const MORPH_TOKEN_RE = /^(?:G\d+|H\d+|[A-Z]{1,4}-[A-Z0-9-]+|CONJ|PREP|ADV|PRT|INJ|HEB|ARAM|COND|T-[A-Z0-9-]+)$/;
 
+  function renderTrInterlinearHtml(text, wordCls, bookIdx, chNum, verseNum, includeHeader) {
+    if (!window.ReadBibleStudy || !ReadBibleStudy.parseTrParsedVerse) {
+      return wrapRevealWords(text, wordCls, true);
+    }
+    const words = ReadBibleStudy.parseTrParsedVerse(text);
+    const chips = words.map((w) => `
+      <span class="il-word" data-il-word="${esc(w.word)}" data-il-strong="${esc(w.strong)}" data-il-aux="${esc(w.auxStrong)}" data-il-morph="${esc(w.morph)}" data-il-ko="${esc(w.ko)}" data-il-lat="${esc(w.latin)}" data-il-b="${bookIdx}" data-il-c="${chNum}" data-il-v="${esc(verseNum)}">
+        <span class="il-gk ${wordCls}">${esc(w.word)}</span>
+        <span class="il-pron">${esc(w.ko)}</span>
+        <span class="il-morph">${esc(w.morphShort || w.morph)}</span>
+        ${w.strong ? `<span class="il-strong">${esc(w.strong)}</span>` : ""}
+      </span>
+    `).join("");
+
+    if (!includeHeader) return `<div class="il-flow">${chips}</div>`;
+    return `
+      <div class="il-verse-head">
+        <span class="verse-num">${esc(verseNum)}</span>
+        <button class="il-table-btn" type="button" data-open-il-table="${esc(verseNum)}">행간 분해표 ⊞</button>
+      </div>
+      <div class="il-flow">${chips}</div>
+    `;
+  }
+
   function wrapRevealWords(text, cls, isParsedMode) {
     const parts = String(text || "").split(/(\s+)/);
     let out = "";
@@ -1063,10 +1087,15 @@
               <div class="verse-side-col secondary ${cRtl ? "is-rtl" : ""}" ${cRtl ? 'dir="rtl"' : ""}><span class="verse-num">${esc(row.v)}</span>${cHtml}</div>
             </div>
           `;
+        } else if (isPrimaryParsed && !pOmitted) {
+          bodyHtml = `
+            <div class="verse-primary">${renderTrInterlinearHtml(row.primaryText, "rw", data.b, data.c, row.v, true)}</div>
+            ${effectiveCompareOn ? `<div class="verse-compare-stacked ${cRtl ? "is-rtl" : ""}" ${cRtl ? 'dir="rtl"' : ""}><span class="compare-tag">${esc(data.compareShort)}</span>${cHtml}</div>` : ""}
+          `;
         } else {
           bodyHtml = `
             <div class="verse-primary ${pRtl ? "is-rtl" : ""}" ${pRtl ? 'dir="rtl"' : ""}><span class="verse-num">${esc(row.v)}</span>${effectiveCompareOn ? `<span class="verse-main-tag">${esc(data.primaryShort)}</span>` : ""}${pHtml}</div>
-            ${effectiveCompareOn ? `<div class="verse-compare-stacked ${cRtl ? "is-rtl" : ""}" ${cRtl ? 'dir="rtl"' : ""}><span class="compare-tag">${esc(data.compareShort)}</span>${cHtml}</div>` : ""}
+            ${effectiveCompareOn ? `<div class="verse-compare-stacked ${cRtl ? "is-rtl" : ""}" ${cRtl ? 'dir="rtl"' : ""}><span class="compare-tag">${esc(data.compareShort)}</span>${isCompareParsed && !cOmitted ? renderTrInterlinearHtml(row.compareText, "rw-cmp", data.b, data.c, row.v, false) : cHtml}</div>` : ""}
           `;
         }
 
@@ -1199,34 +1228,137 @@
     return "";
   }
 
-  function openMorphSheet(code, word) {
+  function openWordStudySheet(opts) {
     if (!window.ReadBibleStudy) return;
-    const info = ReadBibleStudy.parseGreekMorphology(code, word);
-    if (!info) return;
-    $("morphSheetTitle").textContent = info.title;
-    const detailsHtml = (info.details || []).map((d) => `
-      <div class="morph-detail-row">
-        <span class="morph-detail-k">${esc(d.k)}</span>
-        <span class="morph-detail-v">${esc(d.v)}</span>
-      </div>
-    `).join("");
-    const extHtml = info.externalUrl
-      ? `<div style="margin-top:16px;"><a class="btn btn-primary btn-sm" href="${esc(info.externalUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${esc(info.externalLabel || "원어 사전 보기 ↗")}</a></div>`
+    const word = opts.word || "";
+    const strong = opts.strong || "";
+    const aux = opts.aux || "";
+    const morph = opts.morph || "";
+    const tr = (opts.ko || opts.latin)
+      ? { ko: opts.ko || "", latin: opts.latin || "" }
+      : ReadBibleStudy.transliterateGreek(word);
+
+    const morphInfo = morph ? ReadBibleStudy.parseGreekMorphology(morph, word) : null;
+    const strongInfo = strong ? ReadBibleStudy.parseGreekMorphology(strong, word) : null;
+    const primaryInfo = morphInfo || strongInfo;
+    if (!primaryInfo) return;
+
+    $("morphSheetTitle").textContent = word ? `${word} · 원어 분해` : primaryInfo.title;
+    const details = [];
+    if (tr.ko || tr.latin) {
+      details.push({ k: "발음 (음역)", v: `${tr.ko}${tr.latin ? ` (${tr.latin})` : ""}` });
+    }
+    if (strong) {
+      details.push({ k: "스트롱 번호", v: aux ? `${strong} (형태 보조 ${aux})` : strong });
+    }
+    if (morphInfo && morphInfo.details) {
+      details.push(...morphInfo.details);
+    }
+
+    const blbLex = ReadBibleStudy.buildBlbLexiconUrl(strong);
+    const bibleHub = strongInfo ? strongInfo.externalUrl : "";
+    const blbVerse = (opts.b != null && opts.c != null)
+      ? ReadBibleStudy.buildBlbInterlinearUrl(opts.b, opts.c, opts.v)
       : "";
+
+    const linksHtml = (blbLex || bibleHub || blbVerse) ? `
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px;">
+        ${blbLex ? `<a class="btn btn-primary btn-sm" href="${esc(blbLex)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Blue Letter Bible 사전 ↗</a>` : ""}
+        ${bibleHub ? `<a class="btn btn-sm" href="${esc(bibleHub)}" target="_blank" rel="noopener noreferrer" style="background:var(--bg);text-decoration:none;">BibleHub 원어 사전 ↗</a>` : ""}
+        ${blbVerse ? `<a class="btn btn-sm" href="${esc(blbVerse)}" target="_blank" rel="noopener noreferrer" style="background:var(--bg);text-decoration:none;">이 절 BLB 행간 보기 ↗</a>` : ""}
+      </div>
+    ` : "";
+
     $("morphSheetBody").innerHTML = `
       <div class="morph-hero">
-        ${info.word ? `<div class="morph-word">${esc(info.word)}</div>` : ""}
-        <div><span class="morph-code-pill">${esc(info.code)}</span></div>
-        <div class="morph-summary">${esc(info.summary)}</div>
+        ${word ? `<div class="morph-word">${esc(word)}</div>` : ""}
+        <div>
+          ${morph ? `<span class="morph-code-pill">${esc(morph)}</span>` : ""}
+          ${strong ? `<span class="ver-pill">${esc(strong)}</span>` : ""}
+        </div>
+        <div class="morph-summary">${esc(primaryInfo.summary)}</div>
       </div>
-      <div>${detailsHtml}</div>
-      ${extHtml}
+      <div>${details.map((d) => `
+        <div class="morph-detail-row">
+          <span class="morph-detail-k">${esc(d.k)}</span>
+          <span class="morph-detail-v">${esc(d.v)}</span>
+        </div>
+      `).join("")}</div>
+      ${linksHtml}
     `;
     $("morphSheet").classList.remove("hidden");
   }
 
+  function openMorphSheet(code, word) {
+    const isStrong = /^[GH]\d+$/i.test(String(code || "").trim());
+    openWordStudySheet({
+      word,
+      strong: isStrong ? code : "",
+      morph: isStrong ? "" : code
+    });
+  }
+
   function closeMorphSheet() {
     $("morphSheet").classList.add("hidden");
+  }
+
+  function closeInterlinearSheet() {
+    $("interlinearSheet").classList.add("hidden");
+  }
+
+  async function openInterlinearTableSheet(verseNum) {
+    if (!state.chapterData || !window.ReadBibleStudy) return;
+    const data = state.chapterData;
+    const row = data.verses.find((r) => String(r.v) === String(verseNum));
+    if (!row) return;
+    const rawTr = /분해|parsed/i.test(data.primaryLabel || "") ? row.primaryText : row.compareText;
+    const words = ReadBibleStudy.parseTrParsedVerse(rawTr);
+    const refTitle = `${data.book.n} ${data.c}:${row.v}`;
+    const blbUrl = ReadBibleStudy.buildBlbInterlinearUrl(data.b, data.c, row.vStart);
+
+    // Try fetching a Korean/English reference translation so user sees meaning alongside Greek table
+    let krRefText = "";
+    try {
+      const refBible = getVisibleBibles().find((b) => /개역|흠정|ESV|NIV/i.test(b.label));
+      if (refBible) {
+        const res = await backend.getVerseAcrossBibles(data.b, data.c, row.vStart, row.vEnd, [refBible.key]);
+        if (res && res[0] && res[0].text) {
+          krRefText = `[${res[0].shortLabel}] ${res[0].text}`;
+        }
+      }
+    } catch {}
+
+    $("interlinearSheetTitle").textContent = `${refTitle} · 행간 분해표`;
+    const rowsHtml = words.map((w) => `
+      <tr class="il-tr-row" data-il-word="${esc(w.word)}" data-il-strong="${esc(w.strong)}" data-il-aux="${esc(w.auxStrong)}" data-il-morph="${esc(w.morph)}" data-il-ko="${esc(w.ko)}" data-il-lat="${esc(w.latin)}" data-il-b="${data.b}" data-il-c="${data.c}" data-il-v="${esc(row.v)}">
+        <td>
+          <div class="il-td-gk">${esc(w.word)}</div>
+          <div class="il-td-pron">${esc(w.ko)} · ${esc(w.latin)}</div>
+        </td>
+        <td class="il-td-strong">${esc(w.strong || "-")}</td>
+        <td>
+          <div class="il-td-morph">${esc(w.morphFull || w.morphShort || "-")}</div>
+          <div class="il-td-code">${esc(w.morph || "")}</div>
+        </td>
+      </tr>
+    `).join("");
+
+    $("interlinearSheetBody").innerHTML = `
+      <div class="il-ref-box">
+        ${krRefText ? `<div class="il-ref-text">${esc(krRefText)}</div>` : ""}
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+          <span style="font-size:12px;color:var(--ink-muted);">단어 행을 탭하면 상세 문법과 원어 사전이 열립니다</span>
+          ${blbUrl ? `<a class="btn btn-primary btn-sm" href="${esc(blbUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">Blue Letter Bible (TR) ↗</a>` : ""}
+        </div>
+      </div>
+      <table class="il-table">
+        <thead>
+          <tr><th>헬라어 · 발음</th><th>스트롱</th><th>한글 문법 풀이</th></tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    `;
+    $("interlinearSheet").classList.remove("hidden");
   }
 
   // --- All-Translations Comparison Sheet (#5) ---
@@ -2705,8 +2837,30 @@
     window.addEventListener("scroll", scheduleScrollReveal, { passive: true });
     window.addEventListener("resize", scheduleScrollReveal, { passive: true });
 
-    // Verse tap, TR morph tap (#4), note chip tap, and OT/NT-only quick jump
+    // Verse tap, BLB Interlinear word/table tap, TR morph tap (#4), note chip tap, and OT/NT-only quick jump
     $("verseList").addEventListener("click", (e) => {
+      const ilTableBtn = e.target.closest("[data-open-il-table]");
+      if (ilTableBtn) {
+        e.stopPropagation();
+        openInterlinearTableSheet(ilTableBtn.dataset.openIlTable);
+        return;
+      }
+      const ilWord = e.target.closest(".il-word");
+      if (ilWord) {
+        e.stopPropagation();
+        openWordStudySheet({
+          word: ilWord.dataset.ilWord,
+          strong: ilWord.dataset.ilStrong,
+          aux: ilWord.dataset.ilAux,
+          morph: ilWord.dataset.ilMorph,
+          ko: ilWord.dataset.ilKo,
+          latin: ilWord.dataset.ilLat,
+          b: ilWord.dataset.ilB,
+          c: ilWord.dataset.ilC,
+          v: ilWord.dataset.ilV
+        });
+        return;
+      }
       const morphEl = e.target.closest(".morph-tok");
       if (morphEl) {
         e.stopPropagation();
@@ -2801,6 +2955,24 @@
     $("morphSheetCloseBtn").addEventListener("click", closeMorphSheet);
     $("morphSheet").addEventListener("click", (e) => {
       if (e.target.id === "morphSheet") closeMorphSheet();
+    });
+    $("interlinearCloseBtn").addEventListener("click", closeInterlinearSheet);
+    $("interlinearSheet").addEventListener("click", (e) => {
+      if (e.target.id === "interlinearSheet") { closeInterlinearSheet(); return; }
+      const trRow = e.target.closest(".il-tr-row");
+      if (trRow) {
+        openWordStudySheet({
+          word: trRow.dataset.ilWord,
+          strong: trRow.dataset.ilStrong,
+          aux: trRow.dataset.ilAux,
+          morph: trRow.dataset.ilMorph,
+          ko: trRow.dataset.ilKo,
+          latin: trRow.dataset.ilLat,
+          b: trRow.dataset.ilB,
+          c: trRow.dataset.ilC,
+          v: trRow.dataset.ilV
+        });
+      }
     });
 
     // Selection dock actions
