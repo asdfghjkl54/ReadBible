@@ -58,6 +58,9 @@
     if (s.includes("새번역")) return "새번역";
     if (s.includes("쉬운성경")) return "쉬운성경";
     if (s.includes("우리말")) return "우리말";
+    if (s.includes("히브리") || s.toLowerCase().includes("hebrew")) return "히브리어";
+    if (s.includes("분해") || s.toLowerCase().includes("trparsed")) return "TR분해";
+    if (s.includes("헬라어") || s.toUpperCase() === "TR") return "헬라어TR";
     return s.length > 6 ? s.slice(0, 6) : s;
   }
 

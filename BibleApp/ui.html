@@ -921,6 +921,50 @@ button { cursor: pointer; }
   font-style: italic;
 }
 
+/* Original-Language Typography: Hebrew RTL & Greek TR Parsed Morph Tags */
+.is-rtl {
+  direction: rtl;
+  unicode-bidi: isolate;
+  text-align: right;
+  font-family: "SBL Hebrew", "Ezra SIL", "Arial Hebrew", "Times New Roman", serif;
+  font-size: calc(var(--reading-size) + 3px);
+  line-height: 2.0;
+}
+
+.verse-compare-stacked.is-rtl {
+  margin-left: 0;
+  margin-right: 12px;
+  padding: 2px 12px 2px 0;
+  border-left: none;
+  border-right: 2px solid var(--hairline-strong);
+}
+
+.morph-tok {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 10.5px;
+  font-weight: 400;
+  color: var(--ink-muted);
+  background: var(--surface-muted);
+  padding: 0 4px;
+  border-radius: 4px;
+  margin-left: 2px;
+  vertical-align: 1px;
+}
+
+.testament-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  background: var(--surface);
+  border-radius: 12px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  font-size: 13.5px;
+  color: var(--ink-compare);
+}
+
 /* Stacked Compare Block (TOP = Main, BOTTOM = Compare) */
 .verse-main-tag {
   display: inline-block;
@@ -2493,6 +2537,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     if (s.includes("새번역")) return "새번역";
     if (s.includes("쉬운성경")) return "쉬운성경";
     if (s.includes("우리말")) return "우리말";
+    if (s.includes("히브리") || s.toLowerCase().includes("hebrew")) return "히브리어";
+    if (s.includes("분해") || s.toLowerCase().includes("trparsed")) return "TR분해";
+    if (s.includes("헬라어") || s.toUpperCase() === "TR") return "헬라어TR";
     return s.length > 6 ? s.slice(0, 6) : s;
   }
 
@@ -4956,13 +5003,17 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   let scrollItemsCache = [];
   let scrollRafPending = false;
 
-  function wrapRevealWords(text, cls) {
+  const HEBREW_RE = /[\u0590-\u05FF]/;
+  const MORPH_TOKEN_RE = /^(?:G\d+|H\d+|[A-Z]{1,4}-[A-Z0-9-]+|CONJ|PREP|ADV|PRT|INJ|HEB|ARAM|COND|T-[A-Z0-9-]+)$/;
+
+  function wrapRevealWords(text, cls, isParsedMode) {
     const parts = String(text || "").split(/(\s+)/);
     let out = "";
     for (let i = 0; i < parts.length; i++) {
       const tok = parts[i];
       if (!tok) continue;
       if (/^\s+$/.test(tok)) out += tok;
+      else if (isParsedMode && MORPH_TOKEN_RE.test(tok)) out += `<span class="morph-tok">${esc(tok)}</span>`;
       else out += `<span class="${cls}">${esc(tok)}</span>`;
     }
     return out;
@@ -5116,11 +5167,60 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     const notes = state.userData.notes || {};
 
     const listEl = $("verseList");
-    listEl.classList.toggle("is-comparing", compareOn);
+    const isPrimaryParsed = /분해|parsed/i.test(data.primaryLabel || "");
+    const isCompareParsed = /분해|parsed/i.test(data.compareLabel || "");
+    const primaryIsOTOnly = /구약|히브리/i.test(data.primaryLabel || "");
+    const primaryIsNTOnly = /신약|헬라어|TR/i.test(data.primaryLabel || "");
+    const compareIsOTOnly = /구약|히브리/i.test(data.compareLabel || "");
+    const compareIsNTOnly = /신약|헬라어|TR/i.test(data.compareLabel || "");
+
+    const compareMissingAll = compareOn && data.verses.length > 0 && data.verses.every(
+      (r) => !r.compareText || r.compareText === "(해당 절 없음)"
+    );
+    const effectiveCompareOn = compareOn && !compareMissingAll;
+    const effectiveIsSide = effectiveCompareOn && cfg.compareLayout === "side";
+    $("sideHeader").classList.toggle("hidden", !effectiveIsSide);
+    listEl.classList.toggle("is-comparing", effectiveCompareOn);
+
     if (!data.verses.length) {
-      listEl.innerHTML = '<div class="empty">이 장의 본문 데이터가 없습니다.</div>';
+      if (primaryIsNTOnly && data.b < 39) {
+        listEl.innerHTML = `
+          <div class="testament-notice">
+            <span><b>${esc(data.primaryLabel)}</b>은 신약(마태복음~요한계시록) 전용 원어 본문입니다.</span>
+            <button class="btn btn-primary btn-sm" type="button" data-quick-jump-b="39" data-quick-jump-c="1">마태복음 1장 보기 →</button>
+          </div>
+        `;
+      } else if (primaryIsOTOnly && data.b >= 39) {
+        listEl.innerHTML = `
+          <div class="testament-notice">
+            <span><b>${esc(data.primaryLabel)}</b>은 구약(창세기~말라기) 전용 원어 본문입니다.</span>
+            <button class="btn btn-primary btn-sm" type="button" data-quick-jump-b="0" data-quick-jump-c="1">창세기 1장 보기 →</button>
+          </div>
+        `;
+      } else {
+        listEl.innerHTML = '<div class="empty">이 장의 본문 데이터가 없습니다.</div>';
+      }
     } else {
-      listEl.innerHTML = data.verses.map((row) => {
+      let topNotice = "";
+      if (compareMissingAll) {
+        if (compareIsNTOnly && data.b < 39) {
+          topNotice = `
+            <div class="testament-notice">
+              <span>대조 역본 <b>${esc(data.compareLabel)}</b>은 신약 전용입니다.</span>
+              <button class="btn btn-sm" type="button" data-quick-jump-b="39" data-quick-jump-c="1" style="background:var(--bg);">마태복음 1장 보기 →</button>
+            </div>
+          `;
+        } else if (compareIsOTOnly && data.b >= 39) {
+          topNotice = `
+            <div class="testament-notice">
+              <span>대조 역본 <b>${esc(data.compareLabel)}</b>은 구약 전용입니다.</span>
+              <button class="btn btn-sm" type="button" data-quick-jump-b="0" data-quick-jump-c="1" style="background:var(--bg);">창세기 1장 보기 →</button>
+            </div>
+          `;
+        }
+      }
+
+      listEl.innerHTML = topNotice + data.verses.map((row) => {
         const hl = highlights[row.verseKey];
         const note = notes[row.verseKey];
         const refStr = `${data.book.n} ${data.c}:${row.v}`;
@@ -5128,24 +5228,26 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         const isSel = state.selectedVerses.has(row.verseKey);
         const pOmitted = row.primaryText === "(없음)" || row.primaryText === "(해당 절 없음)";
         const cOmitted = row.compareText === "(없음)" || row.compareText === "(해당 절 없음)";
+        const pRtl = HEBREW_RE.test(row.primaryText || "");
+        const cRtl = effectiveCompareOn && HEBREW_RE.test(row.compareText || "");
 
-        const pHtml = `${row.primaryPara ? '<span class="para-mark">¶</span>' : ""}${pOmitted ? `<span class="verse-omitted">${esc(row.primaryText)}</span>` : wrapRevealWords(row.primaryText, "rw")}`;
-        const cHtml = compareOn
-          ? `${row.comparePara ? '<span class="para-mark">¶</span>' : ""}${cOmitted ? `<span class="verse-omitted">${esc(row.compareText)}</span>` : wrapRevealWords(row.compareText, "rw-cmp")}`
+        const pHtml = `${row.primaryPara ? '<span class="para-mark">¶</span>' : ""}${pOmitted ? `<span class="verse-omitted">${esc(row.primaryText)}</span>` : wrapRevealWords(row.primaryText, "rw", isPrimaryParsed)}`;
+        const cHtml = effectiveCompareOn
+          ? `${row.comparePara ? '<span class="para-mark">¶</span>' : ""}${cOmitted ? `<span class="verse-omitted">${esc(row.compareText)}</span>` : wrapRevealWords(row.compareText, "rw-cmp", isCompareParsed)}`
           : "";
 
         let bodyHtml = "";
-        if (isSide) {
+        if (effectiveIsSide) {
           bodyHtml = `
             <div class="verse-side-grid">
-              <div class="verse-side-col"><span class="verse-num">${esc(row.v)}</span>${pHtml}</div>
-              <div class="verse-side-col secondary"><span class="verse-num">${esc(row.v)}</span>${cHtml}</div>
+              <div class="verse-side-col ${pRtl ? "is-rtl" : ""}" ${pRtl ? 'dir="rtl"' : ""}><span class="verse-num">${esc(row.v)}</span>${pHtml}</div>
+              <div class="verse-side-col secondary ${cRtl ? "is-rtl" : ""}" ${cRtl ? 'dir="rtl"' : ""}><span class="verse-num">${esc(row.v)}</span>${cHtml}</div>
             </div>
           `;
         } else {
           bodyHtml = `
-            <div class="verse-primary"><span class="verse-num">${esc(row.v)}</span>${compareOn ? `<span class="verse-main-tag">${esc(data.primaryShort)}</span>` : ""}${pHtml}</div>
-            ${compareOn ? `<div class="verse-compare-stacked"><span class="compare-tag">${esc(data.compareShort)}</span>${cHtml}</div>` : ""}
+            <div class="verse-primary ${pRtl ? "is-rtl" : ""}" ${pRtl ? 'dir="rtl"' : ""}><span class="verse-num">${esc(row.v)}</span>${effectiveCompareOn ? `<span class="verse-main-tag">${esc(data.primaryShort)}</span>` : ""}${pHtml}</div>
+            ${effectiveCompareOn ? `<div class="verse-compare-stacked ${cRtl ? "is-rtl" : ""}" ${cRtl ? 'dir="rtl"' : ""}><span class="compare-tag">${esc(data.compareShort)}</span>${cHtml}</div>` : ""}
           `;
         }
 
@@ -6127,8 +6229,14 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     window.addEventListener("scroll", scheduleScrollReveal, { passive: true });
     window.addEventListener("resize", scheduleScrollReveal, { passive: true });
 
-    // Verse tap & note chip tap
+    // Verse tap, note chip tap, and OT/NT-only quick jump
     $("verseList").addEventListener("click", (e) => {
+      const quickJump = e.target.closest("[data-quick-jump-b]");
+      if (quickJump) {
+        e.stopPropagation();
+        loadChapter(Number(quickJump.dataset.quickJumpB), Number(quickJump.dataset.quickJumpC));
+        return;
+      }
       const noteBtn = e.target.closest("[data-open-note]");
       if (noteBtn) {
         e.stopPropagation();

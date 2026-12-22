@@ -16,5 +16,23 @@
     "label": "NIV",
     "shortLabel": "NIV",
     "path": "BibleApp/bibles/NIV.json"
+  },
+  {
+    "key": "bibles:hebrew.json",
+    "label": "히브리어 (구약)",
+    "shortLabel": "히브리어",
+    "path": "BibleApp/bibles/hebrew.json"
+  },
+  {
+    "key": "bibles:tr.json",
+    "label": "헬라어 TR (신약)",
+    "shortLabel": "헬라어TR",
+    "path": "BibleApp/bibles/tr.json"
+  },
+  {
+    "key": "bibles:trparsed.json",
+    "label": "헬라어 TR 분해 (신약)",
+    "shortLabel": "TR분해",
+    "path": "BibleApp/bibles/trparsed.json"
   }
 ]
