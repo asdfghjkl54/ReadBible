@@ -419,6 +419,44 @@ button { cursor: pointer; }
   color: var(--ink);
 }
 
+.compare-quick-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+.compare-quick-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.cmp-quick-chip {
+  border: none;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.cmp-quick-chip:hover {
+  color: var(--ink);
+}
+
+.cmp-quick-chip.active {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  font-weight: 500;
+}
+
 .swap-btn {
   width: 28px;
   height: 28px;

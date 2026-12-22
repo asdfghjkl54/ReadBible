@@ -449,11 +449,20 @@
     $("versionStrip").classList.toggle("hidden", !hasAny);
     $("mainVerBtnLabel").textContent = mainBible ? mainBible.label : "역본 없음";
     $("swapVersionsBtn").classList.toggle("hidden", !compareOn);
-    $("compareVerBtn").classList.toggle("hidden", !compareOn);
-    if (cmpBible) $("compareVerBtnLabel").textContent = cmpBible.shortLabel || cmpBible.label;
-    $("addCompareBtn").classList.toggle("hidden", compareOn);
-    $("addCompareBtn").textContent = hasMulti ? "대조 OFF · 켜기" : "+ 역본 추가";
     $("compareLayoutSeg").classList.toggle("hidden", !compareOn);
+
+    // 1-Tap Compare Quick Pills (all non-main translations right in the top bar)
+    const quickWrap = $("compareQuickPills");
+    const otherBibles = state.bibles.filter((b) => b.key !== cfg.activeBibleKey);
+    if (otherBibles.length > 0) {
+      quickWrap.innerHTML = otherBibles.map((b) => {
+        const isActive = compareOn && b.key === cfg.compareBibleKey;
+        const label = b.shortLabel || b.label;
+        return `<button class="cmp-quick-chip ${isActive ? "active" : ""}" type="button" data-quick-compare="${esc(b.key)}" title="${isActive ? "한 번 더 탭하면 대조 끄기" : `${esc(b.label)} 대조 켜기`}">${esc(label)}</button>`;
+      }).join("");
+    } else {
+      quickWrap.innerHTML = "";
+    }
 
     const optionsHtml = state.bibles.map((b) =>
       `<option value="${esc(b.key)}">${esc(b.label)}</option>`
@@ -1549,8 +1558,29 @@
 
     // Main / Compare version strip & dedicated version sheet
     $("mainVerBtn").addEventListener("click", openVersionSheet);
-    $("compareVerBtn").addEventListener("click", openVersionSheet);
-    $("addCompareBtn").addEventListener("click", openVersionSheet);
+    $("compareQuickPills").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-quick-compare]");
+      if (!btn) return;
+      const key = BibleEngine.normalizeKey(btn.dataset.quickCompare);
+      const cfg = state.userData.config;
+      const alreadyActive = !!cfg.compareEnabled && cfg.compareBibleKey === key;
+      if (alreadyActive) {
+        // Tap active compare pill again -> instant OFF (single translation)
+        cfg.compareEnabled = false;
+        renderVersionControls();
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+        showToast("대조 끄기 (단일 역본)");
+      } else {
+        // 1-tap instant switch to selected compare translation
+        cfg.compareEnabled = true;
+        cfg.compareBibleKey = key;
+        renderVersionControls();
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+        updateOfflineBadge();
+        const target = state.bibles.find((b) => b.key === key);
+        showToast(`${target ? target.label : "대조"} 대조 적용됨`);
+      }
+    });
     $("versionSheetCloseBtn").addEventListener("click", closeVersionSheet);
     $("versionSheet").addEventListener("click", (e) => {
       if (e.target.id === "versionSheet") closeVersionSheet();
@@ -1560,7 +1590,7 @@
       const btn = e.target.closest("[data-pick-main]");
       if (!btn) return;
       await handleVersionChange("primary", btn.dataset.pickMain);
-      renderVersionSheet();
+      closeVersionSheet();
       showToast("메인 역본 변경됨");
     });
 
@@ -1588,7 +1618,7 @@
       const key = btn.dataset.pickCompare;
       state.userData.config.compareEnabled = true;
       await handleVersionChange("compare", key);
-      renderVersionSheet();
+      closeVersionSheet();
       showToast("대조 역본 적용됨");
     });
 

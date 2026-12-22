@@ -38,7 +38,7 @@
         </div>
       </div>
 
-      <!-- Always-accessible Main & Compare Translation Strip -->
+      <!-- Always-accessible 1-Tap Main & Compare Translation Strip -->
       <div class="version-strip" id="versionStrip">
         <div class="version-pair">
           <button class="ver-pill-btn" id="mainVerBtn" type="button" title="메인 역본 선택">
@@ -47,12 +47,7 @@
             <span style="color:var(--ink-graphite);font-size:10px;">▾</span>
           </button>
           <button class="swap-btn hidden" id="swapVersionsBtn" type="button" title="메인·대조 역본 바꾸기">⇄</button>
-          <button class="ver-pill-btn secondary hidden" id="compareVerBtn" type="button" title="대조 역본 선택">
-            <span class="ver-role">대조</span>
-            <span class="ver-name" id="compareVerBtnLabel">흠정역</span>
-            <span style="color:var(--ink-graphite);font-size:10px;">▾</span>
-          </button>
-          <button class="ver-pill-btn add-compare" id="addCompareBtn" type="button">+ 대조 선택</button>
+          <div class="compare-quick-pills" id="compareQuickPills" aria-label="대조 역본 1탭 선택"></div>
         </div>
         <div class="layout-seg hidden" id="compareLayoutSeg">
           <button type="button" data-layout="stacked" class="active">상하</button>

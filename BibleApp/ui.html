@@ -430,6 +430,44 @@ button { cursor: pointer; }
   color: var(--ink);
 }
 
+.compare-quick-pills {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+}
+
+.compare-quick-pills::-webkit-scrollbar {
+  display: none;
+}
+
+.cmp-quick-chip {
+  border: none;
+  background: var(--surface-muted);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 5px 11px;
+  font-size: 12.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 140ms ease, color 140ms ease;
+}
+
+.cmp-quick-chip:hover {
+  color: var(--ink);
+}
+
+.cmp-quick-chip.active {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  font-weight: 500;
+}
+
 .swap-btn {
   width: 28px;
   height: 28px;
@@ -1768,7 +1806,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         </div>
       </div>
 
-      <!-- Always-accessible Main & Compare Translation Strip -->
+      <!-- Always-accessible 1-Tap Main & Compare Translation Strip -->
       <div class="version-strip" id="versionStrip">
         <div class="version-pair">
           <button class="ver-pill-btn" id="mainVerBtn" type="button" title="메인 역본 선택">
@@ -1777,12 +1815,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
             <span style="color:var(--ink-graphite);font-size:10px;">▾</span>
           </button>
           <button class="swap-btn hidden" id="swapVersionsBtn" type="button" title="메인·대조 역본 바꾸기">⇄</button>
-          <button class="ver-pill-btn secondary hidden" id="compareVerBtn" type="button" title="대조 역본 선택">
-            <span class="ver-role">대조</span>
-            <span class="ver-name" id="compareVerBtnLabel">흠정역</span>
-            <span style="color:var(--ink-graphite);font-size:10px;">▾</span>
-          </button>
-          <button class="ver-pill-btn add-compare" id="addCompareBtn" type="button">+ 대조 선택</button>
+          <div class="compare-quick-pills" id="compareQuickPills" aria-label="대조 역본 1탭 선택"></div>
         </div>
         <div class="layout-seg hidden" id="compareLayoutSeg">
           <button type="button" data-layout="stacked" class="active">상하</button>
@@ -4543,11 +4576,20 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     $("versionStrip").classList.toggle("hidden", !hasAny);
     $("mainVerBtnLabel").textContent = mainBible ? mainBible.label : "역본 없음";
     $("swapVersionsBtn").classList.toggle("hidden", !compareOn);
-    $("compareVerBtn").classList.toggle("hidden", !compareOn);
-    if (cmpBible) $("compareVerBtnLabel").textContent = cmpBible.shortLabel || cmpBible.label;
-    $("addCompareBtn").classList.toggle("hidden", compareOn);
-    $("addCompareBtn").textContent = hasMulti ? "대조 OFF · 켜기" : "+ 역본 추가";
     $("compareLayoutSeg").classList.toggle("hidden", !compareOn);
+
+    // 1-Tap Compare Quick Pills (all non-main translations right in the top bar)
+    const quickWrap = $("compareQuickPills");
+    const otherBibles = state.bibles.filter((b) => b.key !== cfg.activeBibleKey);
+    if (otherBibles.length > 0) {
+      quickWrap.innerHTML = otherBibles.map((b) => {
+        const isActive = compareOn && b.key === cfg.compareBibleKey;
+        const label = b.shortLabel || b.label;
+        return `<button class="cmp-quick-chip ${isActive ? "active" : ""}" type="button" data-quick-compare="${esc(b.key)}" title="${isActive ? "한 번 더 탭하면 대조 끄기" : `${esc(b.label)} 대조 켜기`}">${esc(label)}</button>`;
+      }).join("");
+    } else {
+      quickWrap.innerHTML = "";
+    }
 
     const optionsHtml = state.bibles.map((b) =>
       `<option value="${esc(b.key)}">${esc(b.label)}</option>`
@@ -5646,8 +5688,29 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
     // Main / Compare version strip & dedicated version sheet
     $("mainVerBtn").addEventListener("click", openVersionSheet);
-    $("compareVerBtn").addEventListener("click", openVersionSheet);
-    $("addCompareBtn").addEventListener("click", openVersionSheet);
+    $("compareQuickPills").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-quick-compare]");
+      if (!btn) return;
+      const key = BibleEngine.normalizeKey(btn.dataset.quickCompare);
+      const cfg = state.userData.config;
+      const alreadyActive = !!cfg.compareEnabled && cfg.compareBibleKey === key;
+      if (alreadyActive) {
+        // Tap active compare pill again -> instant OFF (single translation)
+        cfg.compareEnabled = false;
+        renderVersionControls();
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+        showToast("대조 끄기 (단일 역본)");
+      } else {
+        // 1-tap instant switch to selected compare translation
+        cfg.compareEnabled = true;
+        cfg.compareBibleKey = key;
+        renderVersionControls();
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+        updateOfflineBadge();
+        const target = state.bibles.find((b) => b.key === key);
+        showToast(`${target ? target.label : "대조"} 대조 적용됨`);
+      }
+    });
     $("versionSheetCloseBtn").addEventListener("click", closeVersionSheet);
     $("versionSheet").addEventListener("click", (e) => {
       if (e.target.id === "versionSheet") closeVersionSheet();
@@ -5657,7 +5720,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       const btn = e.target.closest("[data-pick-main]");
       if (!btn) return;
       await handleVersionChange("primary", btn.dataset.pickMain);
-      renderVersionSheet();
+      closeVersionSheet();
       showToast("메인 역본 변경됨");
     });
 
@@ -5685,7 +5748,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       const key = btn.dataset.pickCompare;
       state.userData.config.compareEnabled = true;
       await handleVersionChange("compare", key);
-      renderVersionSheet();
+      closeVersionSheet();
       showToast("대조 역본 적용됨");
     });
 

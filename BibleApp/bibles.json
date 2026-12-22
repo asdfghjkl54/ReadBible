@@ -10,5 +10,11 @@
     "label": "킹제임스흠정역",
     "shortLabel": "흠정역",
     "path": "BibleApp/bibles/킹제임스흠정역.json"
+  },
+  {
+    "key": "bibles:ESV.json",
+    "label": "ESV",
+    "shortLabel": "ESV",
+    "path": "BibleApp/bibles/ESV.json"
   }
 ]
