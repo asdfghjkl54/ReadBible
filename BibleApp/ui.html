@@ -3407,12 +3407,19 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       const seenLabels = new Set();
       const duplicateKeysToPrune = [];
 
-      // Priority 1: Cloud-hosted shared Bibles (auto-downloaded once into IndexedDB)
+      // Priority 1: Cloud-hosted shared Bibles (auto-downloaded once & auto-refreshed when catalog updates!)
       for (const c of cloudRows) {
         const k = BibleEngine.normalizeKey(c.key);
         const nl = normLabel(c.label);
         if (seenLabels.has(nl)) continue;
         const cached = idbMap.get(k);
+        const cloudVerseCnt = Number(c.verse_count || 0);
+        const cachedVerseCnt = cached ? Number(cached.totalVerses || 0) : 0;
+        const cloudUpdatedMs = c.updated_at ? Date.parse(c.updated_at) : 0;
+        const cachedAtMs = cached && cached.cachedAt ? Date.parse(cached.cachedAt) : 0;
+        const isFreshCache = !!cached &&
+          (!cloudVerseCnt || cachedVerseCnt === cloudVerseCnt) &&
+          (!cloudUpdatedMs || !cachedAtMs || cachedAtMs >= cloudUpdatedMs);
         merged.push({
           key: k,
           label: c.label,
@@ -3421,7 +3428,8 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
           storagePath: c.storage_path,
           cloud: true,
           custom: false,
-          offlineReady: !!cached
+          offlineReady: isFreshCache,
+          forceRefresh: !isFreshCache
         });
         seenLabels.add(nl);
         idbMap.delete(k);
@@ -3564,15 +3572,17 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       if (!meta) return null;
 
       const task = (async () => {
-        // 1. Try IndexedDB first (instant offline load, 0 network)
-        const cached = await idbGet(normKey);
-        if (cached && cached.data) {
-          const indexed = BibleEngine.indexBible(normKey, cached.label || meta.label, cached.data);
-          this.bibleCache.set(normKey, indexed);
-          meta.offlineReady = true;
-          meta.label = indexed.label;
-          meta.shortLabel = indexed.shortLabel;
-          return indexed;
+        // 1. Try IndexedDB first (instant offline load, 0 network) unless server catalog invalidated it
+        if (!meta.forceRefresh) {
+          const cached = await idbGet(normKey);
+          if (cached && cached.data) {
+            const indexed = BibleEngine.indexBible(normKey, cached.label || meta.label, cached.data);
+            this.bibleCache.set(normKey, indexed);
+            meta.offlineReady = true;
+            meta.label = indexed.label;
+            meta.shortLabel = indexed.shortLabel;
+            return indexed;
+          }
         }
 
         // 2. Fetch from Supabase Storage (if cloud-hosted) or static path, then save permanently to IndexedDB
@@ -3589,6 +3599,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
           const indexed = BibleEngine.indexBible(normKey, meta.label, raw);
           this.bibleCache.set(normKey, indexed);
           meta.offlineReady = true;
+          meta.forceRefresh = false;
           meta.label = indexed.label;
           meta.shortLabel = indexed.shortLabel;
           this.userData.config.versionNames[normKey] = indexed.label;
