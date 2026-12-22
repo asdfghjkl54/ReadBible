@@ -695,18 +695,7 @@
     renderChapter();
 
     if (scrollToVerse) {
-      requestAnimationFrame(() => {
-        const target = document.querySelector(`[data-v-num="${CSS.escape(String(scrollToVerse))}"]`);
-        if (target) {
-          target.scrollIntoView({ behavior: "smooth", block: "center" });
-          target.classList.add("selected");
-          setTimeout(() => {
-            if (!state.selectedVerses.has(target.dataset.vKey)) {
-              target.classList.remove("selected");
-            }
-          }, 1400);
-        }
-      });
+      requestAnimationFrame(() => scrollToVerseNumber(scrollToVerse));
     } else if (opts.preserveScroll) {
       window.scrollTo({ top: savedScrollY, behavior: "instant" });
       updateScrollReveal();
@@ -872,17 +861,25 @@
       ? `메인 ${data.primaryLabel} · 대조 ${data.compareLabel}`
       : data.primaryLabel;
 
-    // Quick verse jump bar for long chapters (>= 25 verses, e.g. Psalm 119) (#8)
+    // Quick verse jump bar for long chapters (>= 20 verses, wraps cleanly + direct verse input) (#8)
     const jumpBar = $("verseJumpBar");
     if (jumpBar) {
-      const totalV = data.verses.length;
-      if (totalV >= 25) {
-        const step = totalV > 90 ? 20 : totalV > 45 ? 15 : 10;
+      const maxV = data.verses.reduce(
+        (m, r) => Math.max(m, Number(r.vEnd) || Number(r.vStart) || 0),
+        data.verses.length
+      );
+      if (maxV >= 20) {
+        const step = maxV > 95 ? 20 : maxV > 45 ? 15 : 10;
         const marks = [1];
-        for (let v = step; v < totalV; v += step) marks.push(v);
-        if (marks[marks.length - 1] !== totalV) marks.push(totalV);
-        jumpBar.innerHTML = `<span class="verse-jump-label">절 이동</span>` +
-          marks.map((v) => `<button class="verse-jump-pill" type="button" data-jump-verse="${v}">${v}절</button>`).join("");
+        for (let v = step; v < maxV; v += step) marks.push(v);
+        if (marks[marks.length - 1] !== maxV) marks.push(maxV);
+        jumpBar.innerHTML =
+          `<span class="verse-jump-label">절 이동</span>` +
+          marks.map((v) => `<button class="verse-jump-pill" type="button" data-jump-verse="${v}">${v}절</button>`).join("") +
+          `<form class="verse-jump-form" id="verseJumpForm">` +
+            `<input class="verse-jump-input" id="verseJumpInput" type="number" min="1" max="${maxV}" inputmode="numeric" placeholder="1-${maxV}" aria-label="절 번호 직접 입력" />` +
+            `<button class="verse-jump-go" type="submit">이동</button>` +
+          `</form>`;
         jumpBar.classList.remove("hidden");
       } else {
         jumpBar.classList.add("hidden");
@@ -1196,6 +1193,29 @@
     }
   }
 
+  // --- Smart Verse Jump Helper (handles exact, merged ranges like 18-19, & out-of-range) (#8) ---
+  function scrollToVerseNumber(rawNum) {
+    const num = parseInt(String(rawNum || "").trim(), 10);
+    if (!state.chapterData || isNaN(num) || num < 1) return false;
+    let target = document.querySelector(`[data-v-num="${CSS.escape(String(num))}"]`);
+    if (!target) {
+      const verses = state.chapterData.verses || [];
+      const hit = verses.find((r) => r.vStart <= num && num <= r.vEnd)
+        || verses.find((r) => r.vStart >= num)
+        || verses[verses.length - 1];
+      if (hit) {
+        target = document.querySelector(`[data-v-key="${CSS.escape(hit.verseKey)}"]`);
+      }
+    }
+    if (!target) return false;
+    target.scrollIntoView({ behavior: "smooth", block: "center" });
+    target.classList.add("selected");
+    setTimeout(() => {
+      if (!state.selectedVerses.has(target.dataset.vKey)) target.classList.remove("selected");
+    }, 1400);
+    return true;
+  }
+
   // --- Verse Card PNG Generator (#3) ---
   async function generateAndShareVerseCard() {
     if (!window.ReadBibleStudy) return;
@@ -1204,11 +1224,15 @@
     const data = state.chapterData;
     const compareOn = !!state.userData.config.compareEnabled && !!data.compareLabel;
     const refTitle = formatSelectionRef(rows).replace(/\s*\(\d+절\)$/, "");
-    const primaryText = rows.map((r) => r.primaryText).join(" ").trim();
-    const compareText = compareOn
-      ? rows.map((r) => (r.compareText && r.compareText !== "(해당 절 없음)" && r.compareText !== "(없음)" ? r.compareText : "")).filter(Boolean).join(" ").trim()
-      : "";
-    const versionLabel = compareText
+    const verses = rows.map((r) => ({
+      v: String(r.v),
+      primaryText: String(r.primaryText || "").trim(),
+      compareText: (compareOn && r.compareText && r.compareText !== "(해당 절 없음)" && r.compareText !== "(없음)")
+        ? String(r.compareText).trim()
+        : ""
+    }));
+    const hasCompare = verses.some((v) => !!v.compareText);
+    const versionLabel = hasCompare
       ? `${data.primaryLabel} · ${data.compareLabel}`
       : data.primaryLabel;
 
@@ -1220,8 +1244,7 @@
       const blob = await ReadBibleStudy.generateVerseCardBlob({
         ref: refTitle,
         versionLabel,
-        primaryText,
-        compareText,
+        verses,
         theme: state.userData.prefs.theme || "paper",
         fontFamily: computedFont || undefined
       });
@@ -2244,18 +2267,23 @@
       updateSelectionDock();
     });
 
-    // Quick verse jump bar for long chapters (#8)
+    // Quick verse jump bar for long chapters (pills + direct verse number input) (#8)
     $("verseJumpBar").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-jump-verse]");
       if (!btn) return;
-      const vNum = btn.dataset.jumpVerse;
-      const target = document.querySelector(`[data-v-num="${CSS.escape(String(vNum))}"]`);
-      if (target) {
-        target.scrollIntoView({ behavior: "smooth", block: "center" });
-        target.classList.add("selected");
-        setTimeout(() => {
-          if (!state.selectedVerses.has(target.dataset.vKey)) target.classList.remove("selected");
-        }, 1200);
+      scrollToVerseNumber(btn.dataset.jumpVerse);
+    });
+    $("verseJumpBar").addEventListener("submit", (e) => {
+      if (e.target && e.target.id === "verseJumpForm") {
+        e.preventDefault();
+        const inp = e.target.querySelector(".verse-jump-input");
+        if (!inp) return;
+        const val = inp.value.trim();
+        if (val) {
+          inp.blur();
+          scrollToVerseNumber(val);
+          inp.value = "";
+        }
       }
     });
 

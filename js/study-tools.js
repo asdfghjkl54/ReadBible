@@ -363,6 +363,23 @@
     ctx.closePath();
   }
 
+  function drawSapphireCross(ctx, x, y, size) {
+    const grad = ctx.createLinearGradient(x, y, x, y + size);
+    grad.addColorStop(0, "#00C8FB");
+    grad.addColorStop(1, "#1A2FF7");
+    ctx.fillStyle = grad;
+    const barW = Math.round(size * 0.23);
+    const r = Math.max(3, Math.round(size * 0.06));
+    // Vertical beam
+    drawRoundRect(ctx, x + Math.round((size - barW) / 2), y, barW, size, r);
+    ctx.fill();
+    // Horizontal crossbar (upper third)
+    const crossW = Math.round(size * 0.78);
+    const crossY = y + Math.round(size * 0.25);
+    drawRoundRect(ctx, x + Math.round((size - crossW) / 2), crossY, crossW, barW, r);
+    ctx.fill();
+  }
+
   async function generateVerseCardBlob(opts) {
     const W = 1080;
     const H = 1350;
@@ -373,78 +390,133 @@
 
     const theme = opts.theme || "paper";
     const pal = theme === "dark"
-      ? { bg: "#111111", ink: "#F5F5F5", cmp: "#A3A3A8", muted: "#76767A", line: "rgba(255,255,255,0.12)" }
+      ? { bg: "#111111", ink: "#F5F5F5", cmp: "#A3A3A8", muted: "#76767A", accent: "#00C8FB", line: "rgba(255,255,255,0.12)", sep: "rgba(255,255,255,0.08)" }
       : theme === "sepia"
-        ? { bg: "#F1EDE4", ink: "#141210", cmp: "#615A50", muted: "#8E867A", line: "rgba(20,18,16,0.12)" }
-        : { bg: "#E5E7EB", ink: "#000000", cmp: "#5C5F66", muted: "#8A8D93", line: "rgba(0,0,0,0.10)" };
+        ? { bg: "#F1EDE4", ink: "#141210", cmp: "#615A50", muted: "#8E867A", accent: "#1A2FF7", line: "rgba(20,18,16,0.14)", sep: "rgba(20,18,16,0.09)" }
+        : { bg: "#E5E7EB", ink: "#000000", cmp: "#5C5F66", muted: "#8A8D93", accent: "#1A2FF7", line: "rgba(0,0,0,0.12)", sep: "rgba(0,0,0,0.08)" };
 
     // Background canvas
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
 
-    const padX = 110;
+    const padX = 106;
     const maxW = W - padX * 2;
     const fontFamily = opts.fontFamily || '"RIDIBatang", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
 
-    // Top Sapphire Beam micro-mark + Ref
-    const grad = ctx.createLinearGradient(padX, 118, padX, 162);
-    grad.addColorStop(0, "#00C8FB");
-    grad.addColorStop(1, "#1A2FF7");
-    drawRoundRect(ctx, padX, 118, 44, 44, 13);
-    ctx.fillStyle = grad;
-    ctx.fill();
+    // Top Sapphire Cross emblem + Ref & Version
+    drawSapphireCross(ctx, padX, 112, 48);
 
     ctx.fillStyle = pal.ink;
     ctx.font = `500 34px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
     ctx.textBaseline = "middle";
-    ctx.fillText(opts.ref || "", padX + 64, 141);
+    ctx.fillText(opts.ref || "", padX + 64, 134);
 
     if (opts.versionLabel) {
       ctx.fillStyle = pal.muted;
-      ctx.font = `400 26px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
-      ctx.fillText(opts.versionLabel, padX + 64, 184);
+      ctx.font = `400 25px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.fillText(opts.versionLabel, padX + 64, 174);
     }
 
-    // Main verse text (auto-fit font size based on length)
-    const primaryText = String(opts.primaryText || "").trim();
-    const compareText = String(opts.compareText || "").trim();
-    const totalLen = primaryText.length + compareText.length;
-    const mainSize = totalLen > 240 ? 38 : totalLen > 140 ? 44 : 52;
-    const mainLh = Math.round(mainSize * 1.65);
+    // Normalize input into structured verse entries (supports single or multi-verse cleanly)
+    const rawVerses = Array.isArray(opts.verses) && opts.verses.length
+      ? opts.verses
+      : [{ v: "", primaryText: opts.primaryText || "", compareText: opts.compareText || "" }];
+    const entries = rawVerses
+      .map((item) => ({
+        v: String(item.v || "").trim(),
+        primaryText: String(item.primaryText || "").trim(),
+        compareText: String(item.compareText || "").trim()
+      }))
+      .filter((e) => e.primaryText || e.compareText);
 
-    ctx.font = `400 ${mainSize}px ${fontFamily}`;
-    const mainLines = wrapCanvasText(ctx, primaryText, maxW);
+    const isMulti = entries.length > 1;
+    const numColW = isMulti ? 58 : 0;
+    const textMaxW = maxW - numColW;
+    const topBound = 246;
+    const bottomBound = H - 196;
+    const availH = bottomBound - topBound;
 
-    const cmpSize = Math.round(mainSize * 0.78);
-    const cmpLh = Math.round(cmpSize * 1.6);
-    ctx.font = `400 ${cmpSize}px ${fontFamily}`;
-    const cmpLines = compareText ? wrapCanvasText(ctx, compareText, maxW - 34) : [];
+    // Auto-fit font size so multi-verse passages stay well-separated and never collide with footer
+    const totalChars = entries.reduce((s, e) => s + e.primaryText.length + e.compareText.length, 0);
+    let mainSize = isMulti
+      ? (entries.length >= 4 || totalChars > 320 ? 34 : 40)
+      : (totalChars > 240 ? 38 : totalChars > 140 ? 44 : 52);
 
-    const totalTextH = mainLines.length * mainLh + (cmpLines.length ? 48 + cmpLines.length * cmpLh : 0);
-    let y = Math.max(290, Math.round((H - totalTextH) / 2) - 20);
+    function layoutBlocks(fontSize) {
+      const mainLh = Math.round(fontSize * 1.58);
+      const cmpSize = Math.max(18, Math.round(fontSize * 0.78));
+      const cmpLh = Math.round(cmpSize * 1.54);
+      const cmpGap = Math.round(fontSize * 0.42);
+      const verseGap = isMulti ? Math.round(fontSize * 0.85) : 0;
 
-    // Draw Main Verse
-    ctx.fillStyle = pal.ink;
-    ctx.font = `400 ${mainSize}px ${fontFamily}`;
-    ctx.textBaseline = "top";
-    for (const line of mainLines) {
-      ctx.fillText(line, padX, y);
-      y += mainLh;
+      const blocks = entries.map((e) => {
+        ctx.font = `400 ${fontSize}px ${fontFamily}`;
+        const pLines = wrapCanvasText(ctx, e.primaryText, textMaxW);
+        ctx.font = `400 ${cmpSize}px ${fontFamily}`;
+        const cLines = e.compareText ? wrapCanvasText(ctx, e.compareText, textMaxW - 26) : [];
+        const h = pLines.length * mainLh + (cLines.length ? cmpGap + cLines.length * cmpLh : 0);
+        return { v: e.v, pLines, cLines, h };
+      });
+
+      const totalH = blocks.reduce((s, b) => s + b.h, 0) + Math.max(0, blocks.length - 1) * verseGap;
+      return { fontSize, mainLh, cmpSize, cmpLh, cmpGap, verseGap, blocks, totalH };
     }
 
-    // Draw Compare Verse if present
-    if (cmpLines.length) {
-      y += 28;
-      const barTop = y + 6;
-      const barH = cmpLines.length * cmpLh - 10;
-      ctx.fillStyle = pal.line;
-      ctx.fillRect(padX, barTop, 4, barH);
+    let layout = layoutBlocks(mainSize);
+    while (layout.totalH > availH && mainSize > 22) {
+      mainSize -= 2;
+      layout = layoutBlocks(mainSize);
+    }
 
-      ctx.fillStyle = pal.cmp;
-      ctx.font = `400 ${cmpSize}px ${fontFamily}`;
-      for (const line of cmpLines) {
-        ctx.fillText(line, padX + 32, y);
-        y += cmpLh;
+    let y = Math.max(topBound, Math.round(topBound + (availH - layout.totalH) / 2));
+
+    for (let i = 0; i < layout.blocks.length; i++) {
+      const blk = layout.blocks[i];
+
+      // Subtle hairline separator between verses in multi-verse cards
+      if (isMulti && i > 0) {
+        const sepY = y - Math.round(layout.verseGap * 0.5);
+        ctx.fillStyle = pal.sep;
+        ctx.fillRect(padX, sepY, maxW, 1.5);
+      }
+
+      // Draw verse number in left column when multiple verses are shown
+      if (isMulti && blk.v) {
+        const numSize = Math.max(20, Math.round(layout.fontSize * 0.68));
+        ctx.fillStyle = pal.accent;
+        ctx.font = `600 ${numSize}px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textBaseline = "top";
+        ctx.fillText(blk.v, padX, y + Math.round((layout.mainLh - numSize) * 0.25));
+      }
+
+      // Draw primary verse lines
+      ctx.fillStyle = pal.ink;
+      ctx.font = `400 ${layout.fontSize}px ${fontFamily}`;
+      ctx.textBaseline = "top";
+      for (const line of blk.pLines) {
+        ctx.fillText(line, padX + numColW, y);
+        y += layout.mainLh;
+      }
+
+      // Draw compare verse lines neatly paired right below
+      if (blk.cLines.length) {
+        y += layout.cmpGap;
+        const barX = padX + numColW;
+        const barTop = y + 4;
+        const barH = Math.max(12, blk.cLines.length * layout.cmpLh - 10);
+        ctx.fillStyle = pal.line;
+        ctx.fillRect(barX, barTop, 4, barH);
+
+        ctx.fillStyle = pal.cmp;
+        ctx.font = `400 ${layout.cmpSize}px ${fontFamily}`;
+        for (const line of blk.cLines) {
+          ctx.fillText(line, barX + 24, y);
+          y += layout.cmpLh;
+        }
+      }
+
+      if (i < layout.blocks.length - 1) {
+        y += layout.verseGap;
       }
     }
 
