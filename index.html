@@ -488,7 +488,13 @@
       <div class="section-label" style="margin-top:0;">메인 역본 (주 본문)</div>
       <div class="ver-option-list" id="versionSheetMainList"></div>
 
-      <div class="section-label">대조 역본 (함께 비교)</div>
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin:28px 0 12px;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:14px;font-weight:500;color:var(--ink-heading);">대조 역본 (함께 비교)</span>
+          <span class="ver-pill" id="versionSheetCompareBadge">OFF</span>
+        </div>
+        <button class="switch" id="versionSheetCompareSwitch" type="button" aria-label="대조 보기 켜기/끄기"></button>
+      </div>
       <div class="ver-option-list" id="versionSheetCompareList"></div>
 
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--hairline);">

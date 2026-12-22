@@ -452,7 +452,7 @@
     $("compareVerBtn").classList.toggle("hidden", !compareOn);
     if (cmpBible) $("compareVerBtnLabel").textContent = cmpBible.shortLabel || cmpBible.label;
     $("addCompareBtn").classList.toggle("hidden", compareOn);
-    $("addCompareBtn").textContent = hasMulti ? "+ 대조 선택" : "+ 역본 추가";
+    $("addCompareBtn").textContent = hasMulti ? "대조 OFF · 켜기" : "+ 역본 추가";
     $("compareLayoutSeg").classList.toggle("hidden", !compareOn);
 
     const optionsHtml = state.bibles.map((b) =>
@@ -491,36 +491,51 @@
 
   function renderVersionSheet() {
     const cfg = state.userData.config;
-    const compareOn = state.bibles.length > 1 && !!cfg.compareEnabled && !!cfg.compareBibleKey;
+    const hasMulti = state.bibles.length > 1;
+    const compareOn = hasMulti && !!cfg.compareEnabled && !!cfg.compareBibleKey;
 
     $("versionSheetMainList").innerHTML = state.bibles.map((b) => {
       const active = b.key === cfg.activeBibleKey;
       return `
         <button class="ver-option-btn ${active ? "active" : ""}" type="button" data-pick-main="${esc(b.key)}">
           <span>${esc(b.label)}</span>
-          <span class="ver-option-meta">${active ? "선택됨" : "메인으로"}</span>
+          <span class="ver-option-meta">${active ? "✓ 메인" : "메인으로"}</span>
         </button>
       `;
-    }).join("") || '<div style="font-size:13.5px;color:var(--ink-muted);">불러온 역본이 없습니다. 아래에서 성경 파일을 추가해 주세요.</div>';
+    }).join("") || '<div style="font-size:13.5px;color:var(--ink-muted);">불러온 역본이 없습니다.</div>';
 
-    const noneActive = !compareOn;
-    const cmpItems = [
-      `<button class="ver-option-btn ${noneActive ? "active" : ""}" type="button" data-pick-compare="__none__">
-        <span>대조 끄기 (단일 역본으로 읽기)</span>
-        <span class="ver-option-meta">${noneActive ? "선택됨" : ""}</span>
-      </button>`
-    ];
-    for (const b of state.bibles) {
+    const cmpSwitch = $("versionSheetCompareSwitch");
+    const cmpBadge = $("versionSheetCompareBadge");
+    const cmpListEl = $("versionSheetCompareList");
+
+    cmpSwitch.classList.toggle("on", compareOn);
+    cmpSwitch.disabled = !hasMulti;
+    if (compareOn) {
+      const cmpObj = state.bibles.find((b) => b.key === cfg.compareBibleKey);
+      cmpBadge.textContent = `ON · ${cmpObj ? (cmpObj.shortLabel || cmpObj.label) : ""}`;
+      cmpBadge.style.background = "var(--cta-bg)";
+      cmpBadge.style.color = "var(--cta-ink)";
+    } else {
+      cmpBadge.textContent = "OFF · 단일 보기";
+      cmpBadge.style.background = "var(--bg)";
+      cmpBadge.style.color = "var(--ink-muted)";
+    }
+
+    cmpListEl.classList.toggle("is-off", !compareOn);
+    cmpListEl.innerHTML = state.bibles.map((b) => {
       const active = compareOn && b.key === cfg.compareBibleKey;
       const isMain = b.key === cfg.activeBibleKey;
-      cmpItems.push(`
+      const metaLabel = active
+        ? "✓ 대조 중"
+        : (isMain ? "현재 메인 (탭 시 맞바꾸기)" : (compareOn ? "대조로 변경" : "탭하여 대조 켜기"));
+      return `
         <button class="ver-option-btn ${active ? "active" : ""}" type="button" data-pick-compare="${esc(b.key)}">
           <span>${esc(b.label)}</span>
-          <span class="ver-option-meta">${active ? "대조 중" : (isMain ? "메인 ⇄ 스왑" : "대조로")}</span>
+          <span class="ver-option-meta">${metaLabel}</span>
         </button>
-      `);
-    }
-    $("versionSheetCompareList").innerHTML = cmpItems.join("");
+      `;
+    }).join("") || '<div style="font-size:13.5px;color:var(--ink-muted);">비교할 두 번째 역본이 없습니다.</div>';
+
     $("versionSheetSwapBtn").disabled = !compareOn;
     $("versionSheetAddWrap").classList.toggle("hidden", !(state.isAdmin && state.env === "pwa"));
 
@@ -1549,21 +1564,32 @@
       showToast("메인 역본 변경됨");
     });
 
+    $("versionSheetCompareSwitch").addEventListener("click", async () => {
+      if (state.bibles.length < 2) {
+        showToast("비교할 두 번째 역본이 없습니다");
+        return;
+      }
+      const cfg = state.userData.config;
+      const nextOn = !(cfg.compareEnabled && cfg.compareBibleKey);
+      cfg.compareEnabled = nextOn;
+      if (nextOn && (!cfg.compareBibleKey || cfg.compareBibleKey === cfg.activeBibleKey)) {
+        const alt = state.bibles.find((b) => b.key !== cfg.activeBibleKey);
+        if (alt) cfg.compareBibleKey = alt.key;
+      }
+      renderVersionControls();
+      renderVersionSheet();
+      await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+      showToast(nextOn ? "두 역본 대조 켜짐" : "대조 꺼짐 (단일 역본 보기)");
+    });
+
     $("versionSheetCompareList").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-pick-compare]");
       if (!btn) return;
       const key = btn.dataset.pickCompare;
-      if (key === "__none__") {
-        state.userData.config.compareEnabled = false;
-        renderVersionControls();
-        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
-        showToast("단일 역본 보기");
-      } else {
-        state.userData.config.compareEnabled = true;
-        await handleVersionChange("compare", key);
-        showToast("대조 역본 변경됨");
-      }
+      state.userData.config.compareEnabled = true;
+      await handleVersionChange("compare", key);
       renderVersionSheet();
+      showToast("대조 역본 적용됨");
     });
 
     async function swapMainAndCompare() {

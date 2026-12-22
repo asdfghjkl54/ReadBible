@@ -464,6 +464,11 @@ button { cursor: pointer; }
   display: flex;
   flex-direction: column;
   gap: 6px;
+  transition: opacity 150ms ease;
+}
+
+.ver-option-list.is-off {
+  opacity: 0.45;
 }
 
 .ver-option-btn {
