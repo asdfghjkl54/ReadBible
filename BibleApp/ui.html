@@ -2308,6 +2308,172 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .morph-detail-k { color: var(--ink-muted); flex-shrink: 0; font-size: 13px; }
 .morph-detail-v { color: var(--ink); font-weight: 500; text-align: right; }
 
+/* ============================================================================
+ * Easter Egg: Ancient Manuscript / Dead Sea Scrolls Parchment Mode
+ * Activates automatically when reading Hebrew or Greek solo (compare OFF)
+ * ============================================================================ */
+html[data-manuscript] {
+  --bg: #e5d5b3;
+  --bg-glass: rgba(226, 207, 170, 0.90);
+  --surface: rgba(242, 231, 204, 0.86);
+  --surface-muted: rgba(114, 78, 38, 0.09);
+  --hairline: rgba(74, 46, 18, 0.16);
+  --hairline-strong: rgba(74, 46, 18, 0.30);
+
+  --ink: #24160a;
+  --ink-heading: #2e1c0d;
+  --ink-compare: #5c4024;
+  --ink-muted: #6e5132;
+  --ink-graphite: #8a6c49;
+  --ink-focus-num: #8f2d1e;
+
+  --cta-bg: #2e1c0d;
+  --cta-ink: #f4ead2;
+  --ok: #2e1c0d;
+  --danger: #8f2d1e;
+
+  --gradient-sapphire-beam: linear-gradient(180deg, #b34729 0%, #6e1f14 100%);
+  --gradient-ember-sunset: linear-gradient(180deg, #c2883a 0%, #8f2d1e 100%);
+
+  --hl-yellow: rgba(214, 166, 56, 0.30);
+  --hl-green: rgba(112, 146, 86, 0.24);
+  --hl-blue: rgba(94, 132, 152, 0.24);
+  --hl-pink: rgba(178, 86, 76, 0.24);
+  --hl-purple: rgba(132, 92, 128, 0.24);
+}
+
+html[data-manuscript="hebrew"] {
+  --bg: #dec89f;
+  --bg-glass: rgba(220, 197, 156, 0.91);
+  --surface: rgba(236, 219, 186, 0.86);
+}
+
+html[data-manuscript="greek"] {
+  --bg: #ebe0c6;
+  --bg-glass: rgba(234, 222, 195, 0.91);
+  --surface: rgba(246, 238, 220, 0.88);
+}
+
+html[data-manuscript],
+html[data-manuscript] body {
+  transition: background-color 420ms ease, color 280ms ease;
+}
+
+/* Layered aged parchment patina + subtle Dead Sea Scroll vignette */
+html[data-manuscript="hebrew"] body {
+  background-color: #dec89f;
+  background-image:
+    radial-gradient(ellipse at 14% 12%, rgba(255, 245, 220, 0.45) 0%, transparent 52%),
+    radial-gradient(ellipse at 86% 84%, rgba(124, 80, 32, 0.22) 0%, transparent 58%),
+    radial-gradient(ellipse at 50% 50%, rgba(235, 217, 180, 0.35) 38%, rgba(112, 72, 28, 0.26) 100%),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 43px,
+      rgba(96, 60, 24, 0.055) 43px,
+      rgba(96, 60, 24, 0.055) 44px
+    );
+  background-attachment: fixed;
+}
+
+html[data-manuscript="greek"] body {
+  background-color: #ebe0c6;
+  background-image:
+    radial-gradient(ellipse at 18% 14%, rgba(255, 250, 236, 0.55) 0%, transparent 50%),
+    radial-gradient(ellipse at 84% 86%, rgba(132, 92, 44, 0.16) 0%, transparent 56%),
+    radial-gradient(ellipse at 50% 50%, rgba(244, 236, 214, 0.30) 42%, rgba(126, 88, 42, 0.20) 100%);
+  background-attachment: fixed;
+}
+
+/* Organic paper-fiber grain overlay (100% offline SVG noise, 0 network requests) */
+html[data-manuscript] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0.11;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23p)' opacity='0.9'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+
+html[data-manuscript] #view-reader .page-hero {
+  padding: 20px 2px 18px;
+  border-top: 2px double rgba(92, 56, 22, 0.34);
+  border-bottom: 2px double rgba(92, 56, 22, 0.34);
+  margin-bottom: 28px;
+}
+
+html[data-manuscript] #view-reader .page-headline {
+  font-family: "New York", "Palatino Linotype", "Book Antiqua", "RIDIBatang", Georgia, serif;
+  letter-spacing: 0.01em;
+  color: #24160a;
+}
+
+html[data-manuscript] #view-reader .page-lead {
+  font-family: "New York", "Palatino Linotype", "RIDIBatang", Georgia, serif;
+  color: #6b4c2c;
+}
+
+html[data-manuscript="greek"] #view-reader .verse-primary {
+  font-family: "Gentium Plus", "Palatino Linotype", "Book Antiqua", "New York", ui-serif, Georgia, serif;
+  letter-spacing: 0.01em;
+}
+
+html[data-manuscript="hebrew"] #view-reader .verse-primary.is-rtl {
+  font-family: "SBL Hebrew", "Ezra SIL", "Frank Ruehl CLM", "Arial Hebrew", "Times New Roman", serif;
+  font-size: calc(var(--reading-size) + 5px);
+  line-height: 2.15;
+}
+
+/* Historical rubrication: crimson-ochre verse numbers & paragraph marks */
+html[data-manuscript] #view-reader .verse-num {
+  color: #8f2d1e;
+  font-family: "Palatino Linotype", "New York", Georgia, serif;
+  font-weight: 600;
+}
+
+html[data-manuscript] #view-reader .para-mark {
+  color: #8f2d1e;
+}
+
+html[data-manuscript] #view-reader .morph-tok {
+  background: rgba(92, 56, 22, 0.10);
+  color: #6e4e2d;
+  border: 1px solid rgba(92, 56, 22, 0.14);
+}
+
+html[data-manuscript] #view-reader .morph-tok:hover,
+html[data-manuscript] #view-reader .morph-tok:active {
+  background: #8f2d1e;
+  color: #f6ecd5;
+  border-color: #8f2d1e;
+}
+
+html[data-manuscript] #view-reader .verse-item:hover {
+  background: rgba(92, 56, 22, 0.06);
+}
+
+html[data-manuscript] #view-reader .chapter-footer {
+  border-top: 2px double rgba(92, 56, 22, 0.32);
+}
+
+.manuscript-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-inter);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8f2d1e;
+  background: rgba(143, 45, 30, 0.10);
+  border: 1px solid rgba(143, 45, 30, 0.22);
+  border-radius: var(--radius-badges);
+  padding: 2px 9px;
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
 @media (max-width: 480px) {
   .main { padding: 20px 16px 36px; }
   .card { padding: 18px; }
@@ -5167,10 +5333,10 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     ctx.closePath();
   }
 
-  function drawSapphireCross(ctx, x, y, size) {
+  function drawSapphireCross(ctx, x, y, size, customColors) {
     const grad = ctx.createLinearGradient(x, y, x, y + size);
-    grad.addColorStop(0, "#00C8FB");
-    grad.addColorStop(1, "#1A2FF7");
+    grad.addColorStop(0, (customColors && customColors[0]) || "#00C8FB");
+    grad.addColorStop(1, (customColors && customColors[1]) || "#1A2FF7");
     ctx.fillStyle = grad;
     const barW = Math.round(size * 0.23);
     const r = Math.max(3, Math.round(size * 0.06));
@@ -5193,22 +5359,48 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     const ctx = canvas.getContext("2d");
 
     const theme = opts.theme || "paper";
-    const pal = theme === "dark"
-      ? { bg: "#111111", ink: "#F5F5F5", cmp: "#A3A3A8", muted: "#76767A", accent: "#00C8FB", line: "rgba(255,255,255,0.12)", sep: "rgba(255,255,255,0.08)" }
-      : theme === "sepia"
-        ? { bg: "#F1EDE4", ink: "#141210", cmp: "#615A50", muted: "#8E867A", accent: "#1A2FF7", line: "rgba(20,18,16,0.14)", sep: "rgba(20,18,16,0.09)" }
-        : { bg: "#E5E7EB", ink: "#000000", cmp: "#5C5F66", muted: "#8A8D93", accent: "#1A2FF7", line: "rgba(0,0,0,0.12)", sep: "rgba(0,0,0,0.08)" };
+    const isParchment = theme === "parchment" || theme === "parchment-hebrew";
+    const pal = isParchment
+      ? {
+          bg: theme === "parchment-hebrew" ? "#DEC89F" : "#EBE0C6",
+          bgEdge: theme === "parchment-hebrew" ? "#C5A874" : "#D4BF96",
+          ink: "#24160A",
+          cmp: "#5C4024",
+          muted: "#705333",
+          accent: "#8F2D1E",
+          cross: ["#B34729", "#6E1F14"],
+          line: "rgba(74, 46, 18, 0.22)",
+          sep: "rgba(74, 46, 18, 0.14)"
+        }
+      : theme === "dark"
+        ? { bg: "#111111", ink: "#F5F5F5", cmp: "#A3A3A8", muted: "#76767A", accent: "#00C8FB", line: "rgba(255,255,255,0.12)", sep: "rgba(255,255,255,0.08)" }
+        : theme === "sepia"
+          ? { bg: "#F1EDE4", ink: "#141210", cmp: "#615A50", muted: "#8E867A", accent: "#1A2FF7", line: "rgba(20,18,16,0.14)", sep: "rgba(20,18,16,0.09)" }
+          : { bg: "#E5E7EB", ink: "#000000", cmp: "#5C5F66", muted: "#8A8D93", accent: "#1A2FF7", line: "rgba(0,0,0,0.12)", sep: "rgba(0,0,0,0.08)" };
 
-    // Background canvas
+    // Background canvas (with radial aged patina + antique frame in parchment mode)
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
+    if (isParchment) {
+      const vig = ctx.createRadialGradient(W * 0.5, H * 0.45, W * 0.2, W * 0.5, H * 0.5, H * 0.72);
+      vig.addColorStop(0, "rgba(255, 248, 230, 0.25)");
+      vig.addColorStop(1, "rgba(102, 64, 24, 0.24)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(92, 56, 22, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(46, 46, W - 92, H - 92);
+      ctx.strokeStyle = "rgba(92, 56, 22, 0.14)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(58, 58, W - 116, H - 116);
+    }
 
     const padX = 106;
     const maxW = W - padX * 2;
     const fontFamily = opts.fontFamily || '"RIDIBatang", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
 
-    // Top Sapphire Cross emblem + Ref & Version
-    drawSapphireCross(ctx, padX, 112, 48);
+    // Top Cross emblem + Ref & Version
+    drawSapphireCross(ctx, padX, 112, 48, pal.cross);
 
     ctx.fillStyle = pal.ink;
     ctx.font = `500 34px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
@@ -5437,7 +5629,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     isAdmin: false,
     cloudCatalog: [],
     loadingBibleKey: "",
-    userTouchedVersion: false
+    userTouchedVersion: false,
+    manuscriptMode: "",
+    manuscriptAnnounced: {}
   };
   let chapterLoadToken = 0;
 
@@ -5490,7 +5684,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     const shiftPx = +(intensity <= 2 ? 0 : ((intensity - 2) * 0.55)).toFixed(1);
     const barOpacity = +(intensity <= 2 ? 0 : Math.min(1, (intensity - 1) * 0.11)).toFixed(2);
 
-    const rgb = p.theme === "dark" ? "245, 245, 245" : (p.theme === "sepia" ? "20, 18, 16" : "0, 0, 0");
+    const rgb = state.manuscriptMode
+      ? "43, 27, 14"
+      : (p.theme === "dark" ? "245, 245, 245" : (p.theme === "sepia" ? "20, 18, 16" : "0, 0, 0"));
     root.style.setProperty("--ink-scroll-dim", `rgba(${rgb}, ${unlitAlpha})`);
     root.style.setProperty("--ink-scroll-compare-dim", `rgba(${rgb}, ${cmpAlpha})`);
     root.style.setProperty("--ink-scroll-passed", `rgba(${rgb}, ${passedAlpha})`);
@@ -5561,7 +5757,14 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     root.style.setProperty("--reading-size", `${p.fontSize || 16}px`);
     root.style.setProperty("--reading-lh", String(p.lineHeight || 1.8));
     const metaTheme = $("metaThemeColor");
-    if (metaTheme) metaTheme.setAttribute("content", THEME_META_COLORS[p.theme] || "#E5E7EB");
+    if (metaTheme) {
+      const mColor = state.manuscriptMode === "hebrew"
+        ? "#DEC89F"
+        : state.manuscriptMode === "greek"
+          ? "#EBE0C6"
+          : (THEME_META_COLORS[p.theme] || "#E5E7EB");
+      metaTheme.setAttribute("content", mColor);
+    }
 
     // Sync Display Sheet controls
     document.querySelectorAll("#themeSelector [data-set-theme]").forEach((btn) => {
@@ -5783,11 +5986,51 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     if (toastMsg) showToast(toastMsg);
   }
 
+  // --- Easter Egg: Ancient Parchment / Dead Sea Scroll Mode (Solo Hebrew or Greek) ---
+  function computeManuscriptMode() {
+    if (state.activeNav !== "reader" || !state.chapterData) return "";
+    const cfg = state.userData.config;
+    const compareOn = !!cfg.compareEnabled && !!state.chapterData.compareLabel;
+    if (compareOn) return "";
+    const label = state.chapterData.primaryLabel || "";
+    if (/히브리|hebrew/i.test(label)) return "hebrew";
+    if (/헬라어|greek|\bTR\b/i.test(label)) return "greek";
+    return "";
+  }
+
+  function syncManuscriptEasterEgg() {
+    const next = computeManuscriptMode();
+    const prev = state.manuscriptMode;
+    state.manuscriptMode = next;
+    const root = document.documentElement;
+    if (next) root.setAttribute("data-manuscript", next);
+    else root.removeAttribute("data-manuscript");
+
+    const metaTheme = $("metaThemeColor");
+    if (metaTheme) {
+      const mColor = next === "hebrew"
+        ? "#DEC89F"
+        : next === "greek"
+          ? "#EBE0C6"
+          : (THEME_META_COLORS[state.userData.prefs.theme] || "#E5E7EB");
+      metaTheme.setAttribute("content", mColor);
+    }
+    if (next !== prev) {
+      applyFocusParams();
+      if (next && !state.manuscriptAnnounced[next]) {
+        state.manuscriptAnnounced[next] = true;
+        showToast(next === "hebrew" ? "사해 사본 양피지 모드가 열렸습니다" : "고대 사본 양피지 모드가 열렸습니다");
+      }
+    }
+    return next;
+  }
+
   // --- Navigation ---
   function switchNav(nav) {
     state.activeNav = nav;
     clearSelection();
     $("focusDrawer").classList.add("hidden");
+    syncManuscriptEasterEgg();
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.nav === nav);
     });
@@ -6216,9 +6459,15 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     $("chapterHeadingTitle").textContent = title;
     $("currentChapterDoneMark").classList.toggle("hidden", !isDone);
 
-    $("chapterVerMeta").textContent = compareOn
-      ? `메인 ${data.primaryLabel} · 대조 ${data.compareLabel}`
-      : data.primaryLabel;
+    const msMode = syncManuscriptEasterEgg();
+    if (compareOn) {
+      $("chapterVerMeta").textContent = `메인 ${data.primaryLabel} · 대조 ${data.compareLabel}`;
+    } else if (msMode) {
+      const badge = msMode === "hebrew" ? "사해 사본 · Qumran Scroll" : "고대 사본 · Codex Vellum";
+      $("chapterVerMeta").innerHTML = `${esc(data.primaryLabel)}<span class="manuscript-badge">${badge}</span>`;
+    } else {
+      $("chapterVerMeta").textContent = data.primaryLabel;
+    }
 
     // Quick verse jump bar for long chapters (>= 20 verses, wraps cleanly + direct verse input) (#8)
     const jumpBar = $("verseJumpBar");
@@ -6600,11 +6849,16 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
     try {
       const computedFont = getComputedStyle(document.documentElement).getPropertyValue("--reading-font").trim();
+      const cardTheme = state.manuscriptMode === "hebrew"
+        ? "parchment-hebrew"
+        : state.manuscriptMode === "greek"
+          ? "parchment"
+          : (state.userData.prefs.theme || "paper");
       const blob = await ReadBibleStudy.generateVerseCardBlob({
         ref: refTitle,
         versionLabel,
         verses,
-        theme: state.userData.prefs.theme || "paper",
+        theme: cardTheme,
         fontFamily: computedFont || undefined
       });
       if (!blob) throw new Error("이미지 생성 실패");

@@ -2297,6 +2297,172 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 .morph-detail-k { color: var(--ink-muted); flex-shrink: 0; font-size: 13px; }
 .morph-detail-v { color: var(--ink); font-weight: 500; text-align: right; }
 
+/* ============================================================================
+ * Easter Egg: Ancient Manuscript / Dead Sea Scrolls Parchment Mode
+ * Activates automatically when reading Hebrew or Greek solo (compare OFF)
+ * ============================================================================ */
+html[data-manuscript] {
+  --bg: #e5d5b3;
+  --bg-glass: rgba(226, 207, 170, 0.90);
+  --surface: rgba(242, 231, 204, 0.86);
+  --surface-muted: rgba(114, 78, 38, 0.09);
+  --hairline: rgba(74, 46, 18, 0.16);
+  --hairline-strong: rgba(74, 46, 18, 0.30);
+
+  --ink: #24160a;
+  --ink-heading: #2e1c0d;
+  --ink-compare: #5c4024;
+  --ink-muted: #6e5132;
+  --ink-graphite: #8a6c49;
+  --ink-focus-num: #8f2d1e;
+
+  --cta-bg: #2e1c0d;
+  --cta-ink: #f4ead2;
+  --ok: #2e1c0d;
+  --danger: #8f2d1e;
+
+  --gradient-sapphire-beam: linear-gradient(180deg, #b34729 0%, #6e1f14 100%);
+  --gradient-ember-sunset: linear-gradient(180deg, #c2883a 0%, #8f2d1e 100%);
+
+  --hl-yellow: rgba(214, 166, 56, 0.30);
+  --hl-green: rgba(112, 146, 86, 0.24);
+  --hl-blue: rgba(94, 132, 152, 0.24);
+  --hl-pink: rgba(178, 86, 76, 0.24);
+  --hl-purple: rgba(132, 92, 128, 0.24);
+}
+
+html[data-manuscript="hebrew"] {
+  --bg: #dec89f;
+  --bg-glass: rgba(220, 197, 156, 0.91);
+  --surface: rgba(236, 219, 186, 0.86);
+}
+
+html[data-manuscript="greek"] {
+  --bg: #ebe0c6;
+  --bg-glass: rgba(234, 222, 195, 0.91);
+  --surface: rgba(246, 238, 220, 0.88);
+}
+
+html[data-manuscript],
+html[data-manuscript] body {
+  transition: background-color 420ms ease, color 280ms ease;
+}
+
+/* Layered aged parchment patina + subtle Dead Sea Scroll vignette */
+html[data-manuscript="hebrew"] body {
+  background-color: #dec89f;
+  background-image:
+    radial-gradient(ellipse at 14% 12%, rgba(255, 245, 220, 0.45) 0%, transparent 52%),
+    radial-gradient(ellipse at 86% 84%, rgba(124, 80, 32, 0.22) 0%, transparent 58%),
+    radial-gradient(ellipse at 50% 50%, rgba(235, 217, 180, 0.35) 38%, rgba(112, 72, 28, 0.26) 100%),
+    repeating-linear-gradient(
+      180deg,
+      transparent 0px,
+      transparent 43px,
+      rgba(96, 60, 24, 0.055) 43px,
+      rgba(96, 60, 24, 0.055) 44px
+    );
+  background-attachment: fixed;
+}
+
+html[data-manuscript="greek"] body {
+  background-color: #ebe0c6;
+  background-image:
+    radial-gradient(ellipse at 18% 14%, rgba(255, 250, 236, 0.55) 0%, transparent 50%),
+    radial-gradient(ellipse at 84% 86%, rgba(132, 92, 44, 0.16) 0%, transparent 56%),
+    radial-gradient(ellipse at 50% 50%, rgba(244, 236, 214, 0.30) 42%, rgba(126, 88, 42, 0.20) 100%);
+  background-attachment: fixed;
+}
+
+/* Organic paper-fiber grain overlay (100% offline SVG noise, 0 network requests) */
+html[data-manuscript] body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 35;
+  opacity: 0.11;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='p'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23p)' opacity='0.9'/%3E%3C/svg%3E");
+  mix-blend-mode: multiply;
+}
+
+html[data-manuscript] #view-reader .page-hero {
+  padding: 20px 2px 18px;
+  border-top: 2px double rgba(92, 56, 22, 0.34);
+  border-bottom: 2px double rgba(92, 56, 22, 0.34);
+  margin-bottom: 28px;
+}
+
+html[data-manuscript] #view-reader .page-headline {
+  font-family: "New York", "Palatino Linotype", "Book Antiqua", "RIDIBatang", Georgia, serif;
+  letter-spacing: 0.01em;
+  color: #24160a;
+}
+
+html[data-manuscript] #view-reader .page-lead {
+  font-family: "New York", "Palatino Linotype", "RIDIBatang", Georgia, serif;
+  color: #6b4c2c;
+}
+
+html[data-manuscript="greek"] #view-reader .verse-primary {
+  font-family: "Gentium Plus", "Palatino Linotype", "Book Antiqua", "New York", ui-serif, Georgia, serif;
+  letter-spacing: 0.01em;
+}
+
+html[data-manuscript="hebrew"] #view-reader .verse-primary.is-rtl {
+  font-family: "SBL Hebrew", "Ezra SIL", "Frank Ruehl CLM", "Arial Hebrew", "Times New Roman", serif;
+  font-size: calc(var(--reading-size) + 5px);
+  line-height: 2.15;
+}
+
+/* Historical rubrication: crimson-ochre verse numbers & paragraph marks */
+html[data-manuscript] #view-reader .verse-num {
+  color: #8f2d1e;
+  font-family: "Palatino Linotype", "New York", Georgia, serif;
+  font-weight: 600;
+}
+
+html[data-manuscript] #view-reader .para-mark {
+  color: #8f2d1e;
+}
+
+html[data-manuscript] #view-reader .morph-tok {
+  background: rgba(92, 56, 22, 0.10);
+  color: #6e4e2d;
+  border: 1px solid rgba(92, 56, 22, 0.14);
+}
+
+html[data-manuscript] #view-reader .morph-tok:hover,
+html[data-manuscript] #view-reader .morph-tok:active {
+  background: #8f2d1e;
+  color: #f6ecd5;
+  border-color: #8f2d1e;
+}
+
+html[data-manuscript] #view-reader .verse-item:hover {
+  background: rgba(92, 56, 22, 0.06);
+}
+
+html[data-manuscript] #view-reader .chapter-footer {
+  border-top: 2px double rgba(92, 56, 22, 0.32);
+}
+
+.manuscript-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-family: var(--font-inter);
+  font-size: 11.5px;
+  font-weight: 500;
+  color: #8f2d1e;
+  background: rgba(143, 45, 30, 0.10);
+  border: 1px solid rgba(143, 45, 30, 0.22);
+  border-radius: var(--radius-badges);
+  padding: 2px 9px;
+  margin-left: 8px;
+  vertical-align: 1px;
+}
+
 @media (max-width: 480px) {
   .main { padding: 20px 16px 36px; }
   .card { padding: 18px; }

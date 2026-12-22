@@ -363,10 +363,10 @@
     ctx.closePath();
   }
 
-  function drawSapphireCross(ctx, x, y, size) {
+  function drawSapphireCross(ctx, x, y, size, customColors) {
     const grad = ctx.createLinearGradient(x, y, x, y + size);
-    grad.addColorStop(0, "#00C8FB");
-    grad.addColorStop(1, "#1A2FF7");
+    grad.addColorStop(0, (customColors && customColors[0]) || "#00C8FB");
+    grad.addColorStop(1, (customColors && customColors[1]) || "#1A2FF7");
     ctx.fillStyle = grad;
     const barW = Math.round(size * 0.23);
     const r = Math.max(3, Math.round(size * 0.06));
@@ -389,22 +389,48 @@
     const ctx = canvas.getContext("2d");
 
     const theme = opts.theme || "paper";
-    const pal = theme === "dark"
-      ? { bg: "#111111", ink: "#F5F5F5", cmp: "#A3A3A8", muted: "#76767A", accent: "#00C8FB", line: "rgba(255,255,255,0.12)", sep: "rgba(255,255,255,0.08)" }
-      : theme === "sepia"
-        ? { bg: "#F1EDE4", ink: "#141210", cmp: "#615A50", muted: "#8E867A", accent: "#1A2FF7", line: "rgba(20,18,16,0.14)", sep: "rgba(20,18,16,0.09)" }
-        : { bg: "#E5E7EB", ink: "#000000", cmp: "#5C5F66", muted: "#8A8D93", accent: "#1A2FF7", line: "rgba(0,0,0,0.12)", sep: "rgba(0,0,0,0.08)" };
+    const isParchment = theme === "parchment" || theme === "parchment-hebrew";
+    const pal = isParchment
+      ? {
+          bg: theme === "parchment-hebrew" ? "#DEC89F" : "#EBE0C6",
+          bgEdge: theme === "parchment-hebrew" ? "#C5A874" : "#D4BF96",
+          ink: "#24160A",
+          cmp: "#5C4024",
+          muted: "#705333",
+          accent: "#8F2D1E",
+          cross: ["#B34729", "#6E1F14"],
+          line: "rgba(74, 46, 18, 0.22)",
+          sep: "rgba(74, 46, 18, 0.14)"
+        }
+      : theme === "dark"
+        ? { bg: "#111111", ink: "#F5F5F5", cmp: "#A3A3A8", muted: "#76767A", accent: "#00C8FB", line: "rgba(255,255,255,0.12)", sep: "rgba(255,255,255,0.08)" }
+        : theme === "sepia"
+          ? { bg: "#F1EDE4", ink: "#141210", cmp: "#615A50", muted: "#8E867A", accent: "#1A2FF7", line: "rgba(20,18,16,0.14)", sep: "rgba(20,18,16,0.09)" }
+          : { bg: "#E5E7EB", ink: "#000000", cmp: "#5C5F66", muted: "#8A8D93", accent: "#1A2FF7", line: "rgba(0,0,0,0.12)", sep: "rgba(0,0,0,0.08)" };
 
-    // Background canvas
+    // Background canvas (with radial aged patina + antique frame in parchment mode)
     ctx.fillStyle = pal.bg;
     ctx.fillRect(0, 0, W, H);
+    if (isParchment) {
+      const vig = ctx.createRadialGradient(W * 0.5, H * 0.45, W * 0.2, W * 0.5, H * 0.5, H * 0.72);
+      vig.addColorStop(0, "rgba(255, 248, 230, 0.25)");
+      vig.addColorStop(1, "rgba(102, 64, 24, 0.24)");
+      ctx.fillStyle = vig;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = "rgba(92, 56, 22, 0.28)";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(46, 46, W - 92, H - 92);
+      ctx.strokeStyle = "rgba(92, 56, 22, 0.14)";
+      ctx.lineWidth = 1;
+      ctx.strokeRect(58, 58, W - 116, H - 116);
+    }
 
     const padX = 106;
     const maxW = W - padX * 2;
     const fontFamily = opts.fontFamily || '"RIDIBatang", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
 
-    // Top Sapphire Cross emblem + Ref & Version
-    drawSapphireCross(ctx, padX, 112, 48);
+    // Top Cross emblem + Ref & Version
+    drawSapphireCross(ctx, padX, 112, 48, pal.cross);
 
     ctx.fillStyle = pal.ink;
     ctx.font = `500 34px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;

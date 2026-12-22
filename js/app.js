@@ -82,7 +82,9 @@
     isAdmin: false,
     cloudCatalog: [],
     loadingBibleKey: "",
-    userTouchedVersion: false
+    userTouchedVersion: false,
+    manuscriptMode: "",
+    manuscriptAnnounced: {}
   };
   let chapterLoadToken = 0;
 
@@ -135,7 +137,9 @@
     const shiftPx = +(intensity <= 2 ? 0 : ((intensity - 2) * 0.55)).toFixed(1);
     const barOpacity = +(intensity <= 2 ? 0 : Math.min(1, (intensity - 1) * 0.11)).toFixed(2);
 
-    const rgb = p.theme === "dark" ? "245, 245, 245" : (p.theme === "sepia" ? "20, 18, 16" : "0, 0, 0");
+    const rgb = state.manuscriptMode
+      ? "43, 27, 14"
+      : (p.theme === "dark" ? "245, 245, 245" : (p.theme === "sepia" ? "20, 18, 16" : "0, 0, 0"));
     root.style.setProperty("--ink-scroll-dim", `rgba(${rgb}, ${unlitAlpha})`);
     root.style.setProperty("--ink-scroll-compare-dim", `rgba(${rgb}, ${cmpAlpha})`);
     root.style.setProperty("--ink-scroll-passed", `rgba(${rgb}, ${passedAlpha})`);
@@ -206,7 +210,14 @@
     root.style.setProperty("--reading-size", `${p.fontSize || 16}px`);
     root.style.setProperty("--reading-lh", String(p.lineHeight || 1.8));
     const metaTheme = $("metaThemeColor");
-    if (metaTheme) metaTheme.setAttribute("content", THEME_META_COLORS[p.theme] || "#E5E7EB");
+    if (metaTheme) {
+      const mColor = state.manuscriptMode === "hebrew"
+        ? "#DEC89F"
+        : state.manuscriptMode === "greek"
+          ? "#EBE0C6"
+          : (THEME_META_COLORS[p.theme] || "#E5E7EB");
+      metaTheme.setAttribute("content", mColor);
+    }
 
     // Sync Display Sheet controls
     document.querySelectorAll("#themeSelector [data-set-theme]").forEach((btn) => {
@@ -428,11 +439,51 @@
     if (toastMsg) showToast(toastMsg);
   }
 
+  // --- Easter Egg: Ancient Parchment / Dead Sea Scroll Mode (Solo Hebrew or Greek) ---
+  function computeManuscriptMode() {
+    if (state.activeNav !== "reader" || !state.chapterData) return "";
+    const cfg = state.userData.config;
+    const compareOn = !!cfg.compareEnabled && !!state.chapterData.compareLabel;
+    if (compareOn) return "";
+    const label = state.chapterData.primaryLabel || "";
+    if (/히브리|hebrew/i.test(label)) return "hebrew";
+    if (/헬라어|greek|\bTR\b/i.test(label)) return "greek";
+    return "";
+  }
+
+  function syncManuscriptEasterEgg() {
+    const next = computeManuscriptMode();
+    const prev = state.manuscriptMode;
+    state.manuscriptMode = next;
+    const root = document.documentElement;
+    if (next) root.setAttribute("data-manuscript", next);
+    else root.removeAttribute("data-manuscript");
+
+    const metaTheme = $("metaThemeColor");
+    if (metaTheme) {
+      const mColor = next === "hebrew"
+        ? "#DEC89F"
+        : next === "greek"
+          ? "#EBE0C6"
+          : (THEME_META_COLORS[state.userData.prefs.theme] || "#E5E7EB");
+      metaTheme.setAttribute("content", mColor);
+    }
+    if (next !== prev) {
+      applyFocusParams();
+      if (next && !state.manuscriptAnnounced[next]) {
+        state.manuscriptAnnounced[next] = true;
+        showToast(next === "hebrew" ? "사해 사본 양피지 모드가 열렸습니다" : "고대 사본 양피지 모드가 열렸습니다");
+      }
+    }
+    return next;
+  }
+
   // --- Navigation ---
   function switchNav(nav) {
     state.activeNav = nav;
     clearSelection();
     $("focusDrawer").classList.add("hidden");
+    syncManuscriptEasterEgg();
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.nav === nav);
     });
@@ -861,9 +912,15 @@
     $("chapterHeadingTitle").textContent = title;
     $("currentChapterDoneMark").classList.toggle("hidden", !isDone);
 
-    $("chapterVerMeta").textContent = compareOn
-      ? `메인 ${data.primaryLabel} · 대조 ${data.compareLabel}`
-      : data.primaryLabel;
+    const msMode = syncManuscriptEasterEgg();
+    if (compareOn) {
+      $("chapterVerMeta").textContent = `메인 ${data.primaryLabel} · 대조 ${data.compareLabel}`;
+    } else if (msMode) {
+      const badge = msMode === "hebrew" ? "사해 사본 · Qumran Scroll" : "고대 사본 · Codex Vellum";
+      $("chapterVerMeta").innerHTML = `${esc(data.primaryLabel)}<span class="manuscript-badge">${badge}</span>`;
+    } else {
+      $("chapterVerMeta").textContent = data.primaryLabel;
+    }
 
     // Quick verse jump bar for long chapters (>= 20 verses, wraps cleanly + direct verse input) (#8)
     const jumpBar = $("verseJumpBar");
@@ -1245,11 +1302,16 @@
 
     try {
       const computedFont = getComputedStyle(document.documentElement).getPropertyValue("--reading-font").trim();
+      const cardTheme = state.manuscriptMode === "hebrew"
+        ? "parchment-hebrew"
+        : state.manuscriptMode === "greek"
+          ? "parchment"
+          : (state.userData.prefs.theme || "paper");
       const blob = await ReadBibleStudy.generateVerseCardBlob({
         ref: refTitle,
         versionLabel,
         verses,
-        theme: state.userData.prefs.theme || "paper",
+        theme: cardTheme,
         fontFamily: computedFont || undefined
       });
       if (!blob) throw new Error("이미지 생성 실패");
