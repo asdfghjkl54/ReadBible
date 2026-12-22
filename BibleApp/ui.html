@@ -1894,8 +1894,8 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   <!-- TAB 5: 위젯 · 오프라인 -->
   <main class="main hidden" id="view-widget">
     <section class="page-hero">
-      <h1 class="page-headline">위젯 · 오프라인<span class="sapphire-mark lg" aria-hidden="true"></span></h1>
-      <p class="page-lead">홈 화면 위젯과 기기 오프라인 역본을 관리합니다.</p>
+      <h1 class="page-headline">위젯 설정<span class="sapphire-mark lg" aria-hidden="true"></span></h1>
+      <p class="page-lead">홈 화면 위젯에 띄울 말씀과 카테고리를 설정합니다.</p>
     </section>
 
     <div class="section-label" style="margin-top:0;">iOS 홈 화면 위젯 미리보기</div>
@@ -1937,98 +1937,95 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       <button class="btn" id="addCatBtn" type="button">추가</button>
     </div>
 
-    <div class="section-label">완전 오프라인 역본 관리</div>
-    <div class="card" id="offlineBiblesCard"></div>
+    <!-- Admin-only Sections: Hidden completely in Share Mode (unlocked via #admin / #admin-key=...) -->
+    <div id="adminOnlySections" class="hidden">
+      <div id="adminPanel">
+        <div class="section-label">관리자 · 공유 주소 및 배포 역본 관리</div>
+        <div class="card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+            <div style="font-weight:500;font-size:15px;">공유용 / 관리용 주소</div>
+            <button class="btn btn-danger btn-sm" id="adminLogoutBtn" type="button">관리자 로그아웃</button>
+          </div>
+          <div style="font-size:13px;color:var(--ink-compare);line-height:1.6;margin-bottom:12px;">
+            <b>공유용 주소</b>로 접속한 지인은 파일 입력 없이 아래에 올려둔 역본이 자동으로 오프라인 저장되며, 개인별 통독 기록은 서로 완전히 격리됩니다.
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+            <button class="btn btn-primary btn-sm" id="copyShareUrlBtn" type="button">공유용 주소 복사</button>
+            <button class="btn btn-sm" id="copyAdminUrlBtn" type="button" style="background:var(--bg);">관리용 주소 복사 (#admin)</button>
+          </div>
 
-    <div class="section-label">내 기기 간 동기화</div>
-    <div class="card" id="cloudSyncCard">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
-        <div style="display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:15px;">
-          <span class="sapphire-mark sm hidden" id="cloudStatusDot" aria-hidden="true"></span>
-          <span id="cloudStatusText">자동 동기화 준비 중</span>
-        </div>
-        <span id="cloudLastSync" style="font-size:12px;color:var(--ink-muted);"></span>
-      </div>
-      <div style="font-size:13px;color:var(--ink-compare);line-height:1.6;margin-bottom:12px;">
-        통독표·형광펜·묵상 메모·내 말씀이 나만의 코드로 안전하게 동기화됩니다. 오프라인일 때는 기기에 저장되고 온라인 시 자동 반영됩니다.
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary btn-sm" id="cloudSyncNowBtn" type="button">지금 동기화</button>
-        <button class="btn btn-sm" id="cloudCopyLinkBtn" type="button" style="background:var(--bg);">내 다른 기기 연결 링크 복사</button>
-        <button class="btn btn-sm" id="cloudExportScriptableBtn" type="button" style="background:var(--bg);">Scriptable 위젯 연동 저장</button>
-      </div>
-
-      <!-- Admin-only Advanced Supabase Connection Fields -->
-      <div id="adminCloudFields" class="hidden" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline);">
-        <div style="font-size:12.5px;color:var(--ink-muted);margin-bottom:8px;">고급 클라우드 연결 설정 (관리자)</div>
-        <div style="display:flex;flex-direction:column;gap:8px;">
-          <input class="input" id="cloudUrlInput" type="url" placeholder="Supabase Project URL" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
-          <input class="input" id="cloudKeyInput" type="text" placeholder="Publishable / Anon Key" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
-          <div style="display:flex;gap:6px;">
-            <input class="input" id="cloudSyncKeyInput" type="text" placeholder="내 통독 동기화 코드 (8자 이상)" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
-            <button class="btn btn-sm" id="genSyncKeyBtn" type="button" style="background:var(--bg);white-space:nowrap;">자동 생성</button>
+          <div style="padding-top:14px;border-top:1px solid var(--hairline);">
+            <div style="font-weight:500;font-size:14.5px;margin-bottom:6px;">공유용 역본 서버 (Supabase Storage)</div>
+            <div style="font-size:12.5px;color:var(--ink-muted);line-height:1.55;margin-bottom:12px;">
+              여기에 역본 파일(JSON/TXT/CSV)을 한 번 올려두면, 공유 주소를 연 모든 기기에 자동으로 내려받아집니다. *(저작권 역본은 개인·소수 지인 공유 범위 내에서만 사용해 주세요.)*
+            </div>
+            <div id="adminCloudBiblesList" style="margin-bottom:12px;"></div>
+            <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+              + 공유용 역본 업로드 (복수 선택 가능)
+              <input type="file" id="adminUploadBibleInput" accept=".json,.txt,.csv,.tsv" multiple class="hidden" />
+            </label>
           </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-          <button class="btn btn-primary btn-sm" id="cloudConnectBtn" type="button">설정 저장 및 동기화</button>
-          <button class="btn btn-danger btn-sm" id="cloudDisconnectBtn" type="button">연결 해제</button>
-        </div>
       </div>
-    </div>
 
-    <!-- Admin-only Panel: Share vs Admin Links & Shared Cloud Bible Storage -->
-    <div id="adminPanel" class="hidden">
-      <div class="section-label">관리자 · 공유 주소 및 배포 역본 관리</div>
-      <div class="card">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
-          <div style="font-weight:500;font-size:15px;">공유용 / 관리용 주소</div>
-          <button class="btn btn-danger btn-sm" id="adminLogoutBtn" type="button">관리자 로그아웃</button>
+      <div class="section-label">완전 오프라인 역본 관리</div>
+      <div class="card" id="offlineBiblesCard"></div>
+
+      <div class="section-label">내 기기 간 동기화</div>
+      <div class="card" id="cloudSyncCard">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
+          <div style="display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:15px;">
+            <span class="sapphire-mark sm hidden" id="cloudStatusDot" aria-hidden="true"></span>
+            <span id="cloudStatusText">자동 동기화 준비 중</span>
+          </div>
+          <span id="cloudLastSync" style="font-size:12px;color:var(--ink-muted);"></span>
         </div>
         <div style="font-size:13px;color:var(--ink-compare);line-height:1.6;margin-bottom:12px;">
-          <b>공유용 주소</b>로 접속한 지인은 파일 입력 없이 아래에 올려둔 역본이 자동으로 오프라인 저장되며, 개인별 통독 기록은 서로 완전히 격리됩니다.
+          통독표·형광펜·묵상 메모·내 말씀이 나만의 코드로 안전하게 동기화됩니다. 오프라인일 때는 기기에 저장되고 온라인 시 자동 반영됩니다.
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
-          <button class="btn btn-primary btn-sm" id="copyShareUrlBtn" type="button">공유용 주소 복사</button>
-          <button class="btn btn-sm" id="copyAdminUrlBtn" type="button" style="background:var(--bg);">관리용 주소 복사 (#admin)</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="cloudSyncNowBtn" type="button">지금 동기화</button>
+          <button class="btn btn-sm" id="cloudCopyLinkBtn" type="button" style="background:var(--bg);">내 다른 기기 연결 링크 복사</button>
+          <button class="btn btn-sm" id="cloudExportScriptableBtn" type="button" style="background:var(--bg);">Scriptable 위젯 연동 저장</button>
         </div>
 
-        <div style="padding-top:14px;border-top:1px solid var(--hairline);">
-          <div style="font-weight:500;font-size:14.5px;margin-bottom:6px;">공유용 역본 서버 (Supabase Storage)</div>
-          <div style="font-size:12.5px;color:var(--ink-muted);line-height:1.55;margin-bottom:12px;">
-            여기에 역본 파일(JSON/TXT/CSV)을 한 번 올려두면, 공유 주소를 연 모든 기기에 자동으로 내려받아집니다. *(저작권 역본은 개인·소수 지인 공유 범위 내에서만 사용해 주세요.)*
+        <div id="adminCloudFields" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline);">
+          <div style="font-size:12.5px;color:var(--ink-muted);margin-bottom:8px;">고급 클라우드 연결 설정 (관리자)</div>
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <input class="input" id="cloudUrlInput" type="url" placeholder="Supabase Project URL" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+            <input class="input" id="cloudKeyInput" type="text" placeholder="Publishable / Anon Key" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+            <div style="display:flex;gap:6px;">
+              <input class="input" id="cloudSyncKeyInput" type="text" placeholder="내 통독 동기화 코드 (8자 이상)" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+              <button class="btn btn-sm" id="genSyncKeyBtn" type="button" style="background:var(--bg);white-space:nowrap;">자동 생성</button>
+            </div>
           </div>
-          <div id="adminCloudBiblesList" style="margin-bottom:12px;"></div>
-          <label class="btn btn-primary btn-sm" style="cursor:pointer;">
-            + 공유용 역본 업로드 (복수 선택 가능)
-            <input type="file" id="adminUploadBibleInput" accept=".json,.txt,.csv,.tsv" multiple class="hidden" />
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+            <button class="btn btn-primary btn-sm" id="cloudConnectBtn" type="button">설정 저장 및 동기화</button>
+            <button class="btn btn-danger btn-sm" id="cloudDisconnectBtn" type="button">연결 해제</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="section-label">로컬 백업 · Scriptable 수동 동기화</div>
+      <div class="card">
+        <div style="font-size:14px;color:var(--ink-compare);line-height:1.65;margin-bottom:14px;">
+          내 말씀·형광펜·묵상 메모·통독표를 <code>my_verses.json</code>으로 백업하거나 복원할 수 있습니다.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-sm" id="exportDataBtn" type="button" style="background:var(--bg);">my_verses.json 내보내기</button>
+          <label class="btn btn-sm" style="background:var(--bg);cursor:pointer;">
+            백업 파일 불러오기
+            <input type="file" id="importDataInput" accept=".json" class="hidden" />
           </label>
         </div>
-      </div>
-    </div>
-
-    <div class="section-label">로컬 백업 · Scriptable 수동 동기화</div>
-    <div class="card">
-      <div style="font-size:14px;color:var(--ink-compare);line-height:1.65;margin-bottom:14px;">
-        내 말씀·형광펜·묵상 메모·통독표를 <code>my_verses.json</code>으로 백업하거나 복원할 수 있습니다.
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-sm" id="exportDataBtn" type="button" style="background:var(--bg);">my_verses.json 내보내기</button>
-        <label class="btn btn-sm" style="background:var(--bg);cursor:pointer;">
-          백업 파일 불러오기
-          <input type="file" id="importDataInput" accept=".json" class="hidden" />
-        </label>
-      </div>
-      <div id="adminPwaUrlWrap" class="hidden" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline);">
-        <div style="font-size:13px;color:var(--ink-muted);margin-bottom:8px;">(선택) PWA 주소 — Scriptable 위젯에서 바로 이 웹앱 열기용</div>
-        <div style="display:flex;gap:8px;">
-          <input class="input" id="pwaUrlInput" type="url" placeholder="https://asdfghjkl54.github.io/ReadBible/" style="background:var(--bg);padding:8px 14px;font-size:14px;" />
-          <button class="btn btn-sm" id="savePwaUrlBtn" type="button" style="background:var(--bg);">저장</button>
+        <div id="adminPwaUrlWrap" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline);">
+          <div style="font-size:13px;color:var(--ink-muted);margin-bottom:8px;">(선택) PWA 주소 — Scriptable 위젯에서 바로 이 웹앱 열기용</div>
+          <div style="display:flex;gap:8px;">
+            <input class="input" id="pwaUrlInput" type="url" placeholder="https://asdfghjkl54.github.io/ReadBible/" style="background:var(--bg);padding:8px 14px;font-size:14px;" />
+            <button class="btn btn-sm" id="savePwaUrlBtn" type="button" style="background:var(--bg);">저장</button>
+          </div>
         </div>
       </div>
-    </div>
-
-    <div style="text-align:center;margin-top:20px;">
-      <button class="text-link-btn" id="openAdminAuthBtn" type="button" style="font-size:12.5px;">관리자 모드 로그인</button>
     </div>
   </main>
 
@@ -4328,10 +4325,8 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   function applyAdminModeUI() {
     const isAdmin = !!state.isAdmin && state.env === "pwa";
     $("adminHeaderPill").classList.toggle("hidden", !isAdmin);
-    $("adminPanel").classList.toggle("hidden", !isAdmin);
-    $("adminCloudFields").classList.toggle("hidden", !isAdmin);
-    $("adminPwaUrlWrap").classList.toggle("hidden", !isAdmin);
-    $("openAdminAuthBtn").classList.toggle("hidden", isAdmin || state.env !== "pwa");
+    $("adminOnlySections").classList.toggle("hidden", !isAdmin);
+    $("versionSheetAddWrap").classList.toggle("hidden", !isAdmin);
     if (isAdmin) refreshAdminCloudBibles();
   }
 
@@ -4543,7 +4538,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     }
     $("versionSheetCompareList").innerHTML = cmpItems.join("");
     $("versionSheetSwapBtn").disabled = !compareOn;
-    $("versionSheetAddWrap").classList.toggle("hidden", state.env !== "pwa");
+    $("versionSheetAddWrap").classList.toggle("hidden", !(state.isAdmin && state.env === "pwa"));
 
     const layoutVal = cfg.compareLayout || "stacked";
     document.querySelectorAll("#versionSheetLayoutSeg button").forEach((btn) => {
@@ -6301,7 +6296,6 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     window.addEventListener("offline", () => renderCloudSyncUI());
 
     // Admin Auth & Shared Bible Storage events
-    $("openAdminAuthBtn").addEventListener("click", openAdminAuthSheet);
     $("adminAuthCloseBtn").addEventListener("click", closeAdminAuthSheet);
     $("adminAuthSheet").addEventListener("click", (e) => {
       if (e.target.id === "adminAuthSheet") closeAdminAuthSheet();

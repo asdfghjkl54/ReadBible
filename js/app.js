@@ -291,10 +291,8 @@
   function applyAdminModeUI() {
     const isAdmin = !!state.isAdmin && state.env === "pwa";
     $("adminHeaderPill").classList.toggle("hidden", !isAdmin);
-    $("adminPanel").classList.toggle("hidden", !isAdmin);
-    $("adminCloudFields").classList.toggle("hidden", !isAdmin);
-    $("adminPwaUrlWrap").classList.toggle("hidden", !isAdmin);
-    $("openAdminAuthBtn").classList.toggle("hidden", isAdmin || state.env !== "pwa");
+    $("adminOnlySections").classList.toggle("hidden", !isAdmin);
+    $("versionSheetAddWrap").classList.toggle("hidden", !isAdmin);
     if (isAdmin) refreshAdminCloudBibles();
   }
 
@@ -506,7 +504,7 @@
     }
     $("versionSheetCompareList").innerHTML = cmpItems.join("");
     $("versionSheetSwapBtn").disabled = !compareOn;
-    $("versionSheetAddWrap").classList.toggle("hidden", state.env !== "pwa");
+    $("versionSheetAddWrap").classList.toggle("hidden", !(state.isAdmin && state.env === "pwa"));
 
     const layoutVal = cfg.compareLayout || "stacked";
     document.querySelectorAll("#versionSheetLayoutSeg button").forEach((btn) => {
@@ -2261,7 +2259,6 @@
     window.addEventListener("offline", () => renderCloudSyncUI());
 
     // Admin Auth & Shared Bible Storage events
-    $("openAdminAuthBtn").addEventListener("click", openAdminAuthSheet);
     $("adminAuthCloseBtn").addEventListener("click", closeAdminAuthSheet);
     $("adminAuthSheet").addEventListener("click", (e) => {
       if (e.target.id === "adminAuthSheet") closeAdminAuthSheet();
