@@ -590,6 +590,8 @@
 
   // --- Reader ---
   function renderEmptyBibleOnboarding() {
+    $("readerHero").classList.remove("hidden");
+    $("readerChapterFooter").classList.remove("hidden");
     $("chapterHeadingTitle").textContent = "성경 파일 연결";
     $("chapterVerMeta").textContent = "최초 1회 기기에 저장하면 이후 완전 오프라인(데이터 0)으로 동작합니다.";
     $("sideHeader").classList.add("hidden");
@@ -846,6 +848,8 @@
   function renderChapter() {
     const data = state.chapterData;
     if (!data) return;
+    $("readerHero").classList.remove("hidden");
+    $("readerChapterFooter").classList.remove("hidden");
     const cfg = state.userData.config;
     const compareOn = !!cfg.compareEnabled && !!data.compareLabel;
     const isSide = compareOn && cfg.compareLayout === "side";

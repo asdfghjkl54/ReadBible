@@ -1897,6 +1897,71 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   line-height: 1.8;
 }
 
+/* Initial Book Opening Loading Screen ("책 펴는중." -> ".." -> "...") */
+.book-loading {
+  min-height: 52vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  user-select: none;
+}
+
+.book-loading-cross {
+  display: inline-block;
+  width: 30px;
+  height: 38px;
+  background: var(--gradient-sapphire-beam);
+  clip-path: polygon(
+    37% 0%, 63% 0%, 63% 26%, 100% 26%, 100% 47%,
+    63% 47%, 63% 100%, 37% 100%, 37% 47%, 0% 47%,
+    0% 26%, 37% 26%
+  );
+  animation: bookCrossBreath 1.8s ease-in-out infinite;
+}
+
+.book-loading-text {
+  font-family: var(--reading-font);
+  font-size: 18px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  color: var(--ink-heading);
+}
+
+.ld-dot {
+  display: inline-block;
+}
+
+.ld-dot.d1 {
+  opacity: 1;
+}
+
+.ld-dot.d2 {
+  animation: ldDot2 1.35s steps(1, end) infinite;
+}
+
+.ld-dot.d3 {
+  animation: ldDot3 1.35s steps(1, end) infinite;
+}
+
+@keyframes ldDot2 {
+  0%   { opacity: 0; }
+  33%  { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+@keyframes ldDot3 {
+  0%   { opacity: 0; }
+  66%  { opacity: 1; }
+  100% { opacity: 1; }
+}
+
+@keyframes bookCrossBreath {
+  0%, 100% { opacity: 0.72; transform: scale(0.96); }
+  50%      { opacity: 1; transform: scale(1.03); }
+}
+
 .toast {
   position: fixed;
   left: 50%;
@@ -2275,7 +2340,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         <div class="topbar-right">
           <button class="status-badge" id="bookPickerBtn" type="button">
             <span class="status-badge-done hidden" id="currentChapterDoneMark" aria-label="읽기 완료"></span>
-            <span class="status-badge-text" id="currentChapterTitle">창세기 1장</span>
+            <span class="status-badge-text" id="currentChapterTitle">책 펴는중</span>
             <span style="color:var(--ink-graphite);font-size:11px;">▾</span>
           </button>
           <button class="text-link-btn" id="focusModeBtn" type="button" title="스크롤 포커스 모드 열기"><span class="focus-btn-dot hidden" id="focusBtnDot"></span>포커스</button>
@@ -2284,11 +2349,11 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       </div>
 
       <!-- Always-accessible 1-Tap Main & Compare Translation Strip -->
-      <div class="version-strip" id="versionStrip">
+      <div class="version-strip hidden" id="versionStrip">
         <div class="version-pair">
           <button class="ver-pill-btn" id="mainVerBtn" type="button" title="메인 역본 선택">
             <span class="ver-role">메인</span>
-            <span class="ver-name" id="mainVerBtnLabel">개역개정</span>
+            <span class="ver-name" id="mainVerBtnLabel"></span>
             <span style="color:var(--ink-graphite);font-size:10px;">▾</span>
           </button>
           <button class="swap-btn hidden" id="swapVersionsBtn" type="button" title="메인·대조 역본 바꾸기">⇄</button>
@@ -2318,25 +2383,28 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
   <!-- TAB 1: 성경 읽기 (Reader) -->
   <main class="main" id="view-reader">
-    <section class="page-hero">
+    <section class="page-hero hidden" id="readerHero">
       <h1 class="page-headline">
-        <span id="chapterHeadingTitle">창세기 1장</span>
+        <span id="chapterHeadingTitle"></span>
         <span class="sapphire-mark lg" aria-hidden="true"></span>
       </h1>
-      <p class="page-lead" id="chapterVerMeta">개역개정 · 킹제임스흠정역 대조</p>
+      <p class="page-lead" id="chapterVerMeta"></p>
       <div class="verse-jump-bar hidden" id="verseJumpBar" aria-label="절 바로 이동"></div>
     </section>
 
     <div class="side-header hidden" id="sideHeader">
-      <span id="sideColPrimary">개역개정</span>
-      <span id="sideColCompare">킹제임스흠정역</span>
+      <span id="sideColPrimary"></span>
+      <span id="sideColCompare"></span>
     </div>
 
     <div class="verse-list" id="verseList">
-      <div class="empty">성경 본문을 불러오는 중...</div>
+      <div class="book-loading" role="status" aria-live="polite">
+        <span class="book-loading-cross" aria-hidden="true"></span>
+        <div class="book-loading-text">책 펴는중<span class="ld-dot d1">.</span><span class="ld-dot d2">.</span><span class="ld-dot d3">.</span></div>
+      </div>
     </div>
 
-    <div class="chapter-footer">
+    <div class="chapter-footer hidden" id="readerChapterFooter">
       <button class="btn btn-quiet" id="prevChapterBtn" type="button">← 이전 장</button>
       <button class="btn btn-complete" id="toggleCompleteBtn" type="button">이 장 읽기 완료</button>
       <button class="btn btn-quiet" id="nextChapterBtn" type="button">다음 장 →</button>
@@ -5877,6 +5945,8 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
   // --- Reader ---
   function renderEmptyBibleOnboarding() {
+    $("readerHero").classList.remove("hidden");
+    $("readerChapterFooter").classList.remove("hidden");
     $("chapterHeadingTitle").textContent = "성경 파일 연결";
     $("chapterVerMeta").textContent = "최초 1회 기기에 저장하면 이후 완전 오프라인(데이터 0)으로 동작합니다.";
     $("sideHeader").classList.add("hidden");
@@ -6133,6 +6203,8 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   function renderChapter() {
     const data = state.chapterData;
     if (!data) return;
+    $("readerHero").classList.remove("hidden");
+    $("readerChapterFooter").classList.remove("hidden");
     const cfg = state.userData.config;
     const compareOn = !!cfg.compareEnabled && !!data.compareLabel;
     const isSide = compareOn && cfg.compareLayout === "side";
