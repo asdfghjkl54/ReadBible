@@ -240,6 +240,23 @@
     }, 1100);
   }
 
+  function reconcileBibleKeys() {
+    if (!state.bibles.length) return;
+    const cfg = state.userData.config;
+    if (!state.bibles.some((b) => b.key === cfg.activeBibleKey)) {
+      cfg.activeBibleKey = state.bibles[0].key;
+    }
+    if (state.bibles.length > 1) {
+      if (!state.bibles.some((b) => b.key === cfg.compareBibleKey) || cfg.compareBibleKey === cfg.activeBibleKey) {
+        const alt = state.bibles.find((b) => b.key !== cfg.activeBibleKey);
+        cfg.compareBibleKey = alt ? alt.key : "";
+      }
+    } else {
+      cfg.compareBibleKey = "";
+      cfg.compareEnabled = false;
+    }
+  }
+
   async function syncWithCloud(opts = {}) {
     if (state.env !== "pwa" || !window.ReadBibleCloud) return false;
     const cfg = opts.cfg || ReadBibleCloud.loadConfig();
@@ -261,6 +278,7 @@
         const localTs = Date.parse(state.userData.updatedAt || 0) || 0;
         if (opts.forcePull || remoteTs >= localTs || !localHasProgress) {
           state.userData = ReadBibleStorage.normalizeUserData(remote.data);
+          reconcileBibleKeys();
           state.userData.updatedAt = remote.updatedAt || new Date().toISOString();
           await backend.saveUserData(state.userData);
           applyPrefs();
@@ -2499,7 +2517,8 @@
       updateOfflineBadge();
       updateSearchScopeLabels();
 
-      // 1. Handle Admin entry (#admin-key=... / #admin) & existing admin token in PWA mode
+      // 1. Handle Admin entry (#admin-key=... / #admin) & session-only admin token in PWA mode
+      // Note: clean Share URL (without #admin in a new tab/launch) ALWAYS opens in pure Share Mode!
       const rawHash = location.hash || "";
       let openAdminPromptAfterBoot = false;
       if (state.env === "pwa" && window.ReadBibleCloud) {
@@ -2519,6 +2538,7 @@
           if (v && v.ok && v.valid) state.isAdmin = true;
           else openAdminPromptAfterBoot = true;
         } else if (ReadBibleCloud.loadAdminToken()) {
+          // Only persists within the same tab session (sessionStorage)
           ReadBibleCloud.verifyAdminToken().then((v) => {
             if (v && v.ok && v.valid) {
               state.isAdmin = true;
@@ -2527,6 +2547,26 @@
           }).catch(() => {});
         }
       }
+
+      window.addEventListener("hashchange", async () => {
+        if (state.env !== "pwa" || !window.ReadBibleCloud) return;
+        if (location.hash === "#admin") {
+          history.replaceState(null, "", location.pathname + location.search);
+          if (state.isAdmin) {
+            switchNav("widget");
+          } else {
+            const v = await ReadBibleCloud.verifyAdminToken();
+            if (v && v.ok && v.valid) {
+              state.isAdmin = true;
+              applyAdminModeUI();
+              switchNav("widget");
+            } else {
+              switchNav("widget");
+              openAdminAuthSheet();
+            }
+          }
+        }
+      });
 
       // 2. Check URL hash Magic Sync Link (#sync=...) or deep link (#read/18/23)
       const hash = location.hash || "";

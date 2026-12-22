@@ -283,12 +283,19 @@
       const idbMetas = await idbGetAllMeta();
       const idbMap = new Map(idbMetas.map((m) => [BibleEngine.normalizeKey(m.key), m]));
 
+      function normLabel(s) {
+        return BibleEngine.normalizeKey(String(s || "").trim()).toLowerCase();
+      }
+
       const merged = [];
       const seenLabels = new Set();
+      const duplicateKeysToPrune = [];
 
       // Priority 1: Cloud-hosted shared Bibles (auto-downloaded once into IndexedDB)
       for (const c of cloudRows) {
         const k = BibleEngine.normalizeKey(c.key);
+        const nl = normLabel(c.label);
+        if (seenLabels.has(nl)) continue;
         const cached = idbMap.get(k);
         merged.push({
           key: k,
@@ -300,14 +307,19 @@
           custom: false,
           offlineReady: !!cached
         });
-        seenLabels.add(c.label);
+        seenLabels.add(nl);
         idbMap.delete(k);
       }
 
       // Priority 2: Bundled local Bibles (local server / private hosting)
       for (const b of bundled) {
         const k = BibleEngine.normalizeKey(b.key);
-        if (seenLabels.has(b.label) && !idbMap.has(k)) continue;
+        const nl = normLabel(b.label);
+        if (seenLabels.has(nl)) {
+          if (idbMap.has(k)) duplicateKeysToPrune.push(k);
+          idbMap.delete(k);
+          continue;
+        }
         const cached = idbMap.get(k);
         merged.push({
           key: k,
@@ -319,12 +331,18 @@
           custom: false,
           offlineReady: !!cached
         });
-        seenLabels.add(b.label);
+        seenLabels.add(nl);
         idbMap.delete(k);
       }
 
-      // Priority 3: Remaining IndexedDB cached/custom Bibles (works 100% offline!)
+      // Priority 3: Remaining IndexedDB cached/custom Bibles (deduplicated strictly by label!)
       for (const customMeta of idbMap.values()) {
+        const nl = normLabel(customMeta.label);
+        if (seenLabels.has(nl)) {
+          // Stale duplicate copy (e.g. old local upload shadowed by cloud version) -> schedule cleanup
+          duplicateKeysToPrune.push(customMeta.key);
+          continue;
+        }
         merged.push({
           key: customMeta.key,
           label: customMeta.label,
@@ -335,19 +353,22 @@
           custom: !!customMeta.custom,
           offlineReady: true
         });
+        seenLabels.add(nl);
       }
 
       this.biblesMeta = merged;
 
-      // Ensure valid active & compare keys
+      // Ensure valid, distinct active & compare keys (never same key or same label)
       if (merged.length > 0) {
         if (!merged.some((b) => b.key === this.userData.config.activeBibleKey)) {
           this.userData.config.activeBibleKey = merged[0].key;
         }
+        const activeObj = merged.find((b) => b.key === this.userData.config.activeBibleKey);
+        const activeNL = activeObj ? normLabel(activeObj.label) : "";
         if (merged.length > 1) {
-          if (!merged.some((b) => b.key === this.userData.config.compareBibleKey) ||
-              this.userData.config.compareBibleKey === this.userData.config.activeBibleKey) {
-            const alt = merged.find((b) => b.key !== this.userData.config.activeBibleKey);
+          const cmpObj = merged.find((b) => b.key === this.userData.config.compareBibleKey);
+          if (!cmpObj || cmpObj.key === this.userData.config.activeBibleKey || normLabel(cmpObj.label) === activeNL) {
+            const alt = merged.find((b) => b.key !== this.userData.config.activeBibleKey && normLabel(b.label) !== activeNL);
             this.userData.config.compareBibleKey = alt ? alt.key : "";
           }
         } else {
@@ -364,6 +385,13 @@
         try {
           await this.ensureBibleLoaded(this.userData.config.compareBibleKey);
         } catch {}
+      }
+
+      // Prune superseded duplicate IndexedDB records in background once cloud/primary loaded
+      if (duplicateKeysToPrune.length > 0) {
+        for (const dupKey of duplicateKeysToPrune) {
+          idbDelete(dupKey);
+        }
       }
 
       // Keep cloud entries (downloadable on demand) + offlineReady entries; drop missing local bundled entries
@@ -469,7 +497,18 @@
 
     async addCustomBible(fileName, content) {
       const parsed = BibleEngine.parseUploadedBibleFile(fileName, content);
-      const key = BibleEngine.normalizeKey(`custom:${parsed.version}-${Date.now()}`);
+      const normLabel = BibleEngine.normalizeKey(String(parsed.version || "").trim()).toLowerCase();
+      // Remove any existing duplicate with the same label so duplicates never accumulate
+      const existing = this.biblesMeta.find(
+        (b) => BibleEngine.normalizeKey(String(b.label || "").trim()).toLowerCase() === normLabel
+      );
+      if (existing) {
+        await idbDelete(existing.key);
+        this.bibleCache.delete(existing.key);
+        this.biblesMeta = this.biblesMeta.filter((b) => b.key !== existing.key);
+      }
+
+      const key = existing ? existing.key : BibleEngine.normalizeKey(`custom:${parsed.version}-${Date.now()}`);
       const indexed = BibleEngine.indexBible(key, parsed.version, parsed);
       await idbPut({
         key,
@@ -485,6 +524,8 @@
         label: indexed.label,
         shortLabel: indexed.shortLabel,
         path: null,
+        storagePath: null,
+        cloud: false,
         custom: true,
         offlineReady: true
       });
@@ -492,8 +533,10 @@
       if (!this.userData.config.activeBibleKey) {
         this.userData.config.activeBibleKey = key;
       } else if (!this.userData.config.compareBibleKey || this.userData.config.compareBibleKey === this.userData.config.activeBibleKey) {
-        this.userData.config.compareBibleKey = key;
-        this.userData.config.compareEnabled = true;
+        if (key !== this.userData.config.activeBibleKey) {
+          this.userData.config.compareBibleKey = key;
+          this.userData.config.compareEnabled = true;
+        }
       }
       this.persistUserData();
       return { key, label: indexed.label, totalVerses: indexed.totalVerses };

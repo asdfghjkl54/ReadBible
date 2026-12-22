@@ -1,4 +1,4 @@
-const CACHE_NAME = "readbible-v2.9.0";
+const CACHE_NAME = "readbible-v3.0.0";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -13,8 +13,7 @@ const APP_SHELL = [
   "./js/cloud-sync.js",
   "./js/bible-engine.js",
   "./js/app.js",
-  "./BibleApp/bibles.json",
-  "./BibleApp/my_verses.json"
+  "./BibleApp/bibles.json"
 ];
 
 self.addEventListener("install", (event) => {
@@ -41,8 +40,12 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Bible JSON files: cache-first forever (zero mobile data once cached)
-  if (url.pathname.includes("/BibleApp/") && url.pathname.endsWith(".json") && !url.pathname.endsWith("my_verses.json")) {
+  // Heavy immutable assets (Bible JSONs, fonts, icons): Cache-First forever (zero data offline)
+  if (
+    url.pathname.includes("/fonts/") ||
+    url.pathname.includes("/icons/") ||
+    (url.pathname.includes("/BibleApp/") && url.pathname.endsWith(".json") && !url.pathname.endsWith("my_verses.json"))
+  ) {
     event.respondWith(
       caches.match(req).then((cached) => {
         if (cached) return cached;
@@ -58,20 +61,17 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App shell: cache-first with background revalidation when online
+  // App shell (HTML / CSS / JS): Network-First when online (instant updates!), Cache fallback when offline (0ms)
   event.respondWith(
-    caches.match(req).then((cached) => {
-      const networkFetch = fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
-          }
-          return res;
-        })
-        .catch(() => cached);
-      return cached || networkFetch;
-    })
+    fetch(req)
+      .then((res) => {
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy));
+        }
+        return res;
+      })
+      .catch(() => caches.match(req))
   );
 });
 

@@ -115,17 +115,23 @@
     };
   }
 
-  // --- Admin Authentication (reuses existing Supabase Edge Function `admin-auth`) ---
+  // --- Admin Authentication (session-scoped so clean Share URL NEVER leaks Admin UI) ---
   function loadAdminToken() {
-    try { return localStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { return ""; }
+    try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { return ""; }
   }
 
   function saveAdminToken(token) {
-    try { if (token) localStorage.setItem(ADMIN_TOKEN_KEY, String(token)); } catch {}
+    try {
+      if (token) sessionStorage.setItem(ADMIN_TOKEN_KEY, String(token));
+      localStorage.removeItem(ADMIN_TOKEN_KEY); // clean up legacy persistent token
+    } catch {}
   }
 
   function clearAdminToken() {
-    try { localStorage.removeItem(ADMIN_TOKEN_KEY); } catch {}
+    try {
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
+      localStorage.removeItem(ADMIN_TOKEN_KEY);
+    } catch {}
   }
 
   async function callAdminAuth(payload) {
