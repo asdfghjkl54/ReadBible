@@ -267,9 +267,11 @@
 
       // 2. Discover Cloud catalog bibles (Supabase Storage), bundled bibles, and IndexedDB bibles
       let cloudRows = [];
+      let cloudFetched = false;
       if (global.ReadBibleCloud && navigator.onLine) {
         try {
           cloudRows = await global.ReadBibleCloud.listCloudBibles();
+          cloudFetched = true;
         } catch {}
       }
 
@@ -339,8 +341,9 @@
       // Priority 3: Remaining IndexedDB cached/custom Bibles (deduplicated strictly by label!)
       for (const customMeta of idbMap.values()) {
         const nl = normLabel(customMeta.label);
-        if (seenLabels.has(nl)) {
-          // Stale duplicate copy (e.g. old local upload shadowed by cloud version) -> schedule cleanup
+        const isStaleCloud = customMeta.key.startsWith("cloud:") && cloudFetched;
+        if (seenLabels.has(nl) || isStaleCloud) {
+          // Prune deleted cloud Bible or stale duplicate from IndexedDB
           duplicateKeysToPrune.push(customMeta.key);
           continue;
         }

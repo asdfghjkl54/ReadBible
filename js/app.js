@@ -243,15 +243,23 @@
     }, 1100);
   }
 
+  function getVisibleBibles() {
+    if (state.env !== "pwa" || state.isAdmin) return state.bibles;
+    // In Share Mode, hide local-only custom Bibles added in Admin Mode (show only shared Bibles)
+    const sharedOnly = state.bibles.filter((b) => !b.custom);
+    return sharedOnly.length > 0 ? sharedOnly : state.bibles;
+  }
+
   function reconcileBibleKeys() {
-    if (!state.bibles.length) return;
+    const visible = getVisibleBibles();
+    if (!visible.length) return;
     const cfg = state.userData.config;
-    if (!state.bibles.some((b) => b.key === cfg.activeBibleKey)) {
-      cfg.activeBibleKey = state.bibles[0].key;
+    if (!visible.some((b) => b.key === cfg.activeBibleKey)) {
+      cfg.activeBibleKey = visible[0].key;
     }
-    if (state.bibles.length > 1) {
-      if (!state.bibles.some((b) => b.key === cfg.compareBibleKey) || cfg.compareBibleKey === cfg.activeBibleKey) {
-        const alt = state.bibles.find((b) => b.key !== cfg.activeBibleKey);
+    if (visible.length > 1) {
+      if (!visible.some((b) => b.key === cfg.compareBibleKey) || cfg.compareBibleKey === cfg.activeBibleKey) {
+        const alt = visible.find((b) => b.key !== cfg.activeBibleKey);
         cfg.compareBibleKey = alt ? alt.key : "";
       }
     } else {
@@ -324,6 +332,8 @@
     $("adminHeaderPill").classList.toggle("hidden", !isAdmin);
     $("adminOnlySections").classList.toggle("hidden", !isAdmin);
     $("versionSheetAddWrap").classList.toggle("hidden", !isAdmin);
+    reconcileBibleKeys();
+    renderVersionControls();
     if (isAdmin) refreshAdminCloudBibles();
   }
 
@@ -452,12 +462,12 @@
   // --- Version Selectors & Dedicated Main/Compare Picker Sheet ---
   function renderVersionControls() {
     const cfg = state.userData.config;
-    const hasAny = state.bibles.length > 0;
-    const hasMulti = state.bibles.length > 1;
+    const list = getVisibleBibles();
+    const hasAny = list.length > 0;
+    const hasMulti = list.length > 1;
     const compareOn = hasMulti && !!cfg.compareEnabled && !!cfg.compareBibleKey;
 
-    const mainBible = state.bibles.find((b) => b.key === cfg.activeBibleKey) || state.bibles[0];
-    const cmpBible = compareOn ? state.bibles.find((b) => b.key === cfg.compareBibleKey) : null;
+    const mainBible = list.find((b) => b.key === cfg.activeBibleKey) || list[0];
 
     $("versionStrip").classList.toggle("hidden", !hasAny);
     $("mainVerBtnLabel").textContent = mainBible ? mainBible.label : "역본 없음";
@@ -466,7 +476,7 @@
 
     // 1-Tap Compare Quick Pills (all non-main translations right in the top bar)
     const quickWrap = $("compareQuickPills");
-    const otherBibles = state.bibles.filter((b) => b.key !== cfg.activeBibleKey);
+    const otherBibles = list.filter((b) => b.key !== cfg.activeBibleKey);
     if (otherBibles.length > 0) {
       quickWrap.innerHTML = otherBibles.map((b) => {
         const isActive = compareOn && b.key === cfg.compareBibleKey;
@@ -478,7 +488,7 @@
       quickWrap.innerHTML = "";
     }
 
-    const optionsHtml = state.bibles.map((b) =>
+    const optionsHtml = list.map((b) =>
       `<option value="${esc(b.key)}">${esc(b.label)}</option>`
     ).join("");
 
@@ -514,14 +524,15 @@
 
   function renderVersionSheet() {
     const cfg = state.userData.config;
-    const hasMulti = state.bibles.length > 1;
+    const list = getVisibleBibles();
+    const hasMulti = list.length > 1;
     const compareOn = hasMulti && !!cfg.compareEnabled && !!cfg.compareBibleKey;
 
-    $("versionSheetMainList").innerHTML = state.bibles.map((b) => {
+    $("versionSheetMainList").innerHTML = list.map((b) => {
       const active = b.key === cfg.activeBibleKey;
       return `
         <button class="ver-option-btn ${active ? "active" : ""}" type="button" data-pick-main="${esc(b.key)}">
-          <span>${esc(b.label)}</span>
+          <span>${esc(b.label)}${b.custom ? ' <span style="font-size:11px;opacity:0.65;">(로컬 전용)</span>' : ""}</span>
           <span class="ver-option-meta">${active ? "✓ 메인" : "메인으로"}</span>
         </button>
       `;
@@ -534,7 +545,7 @@
     cmpSwitch.classList.toggle("on", compareOn);
     cmpSwitch.disabled = !hasMulti;
     if (compareOn) {
-      const cmpObj = state.bibles.find((b) => b.key === cfg.compareBibleKey);
+      const cmpObj = list.find((b) => b.key === cfg.compareBibleKey);
       cmpBadge.textContent = `ON · ${cmpObj ? (cmpObj.shortLabel || cmpObj.label) : ""}`;
       cmpBadge.style.background = "var(--cta-bg)";
       cmpBadge.style.color = "var(--cta-ink)";
@@ -545,7 +556,7 @@
     }
 
     cmpListEl.classList.toggle("is-off", !compareOn);
-    cmpListEl.innerHTML = state.bibles.map((b) => {
+    cmpListEl.innerHTML = list.map((b) => {
       const active = compareOn && b.key === cfg.compareBibleKey;
       const isMain = b.key === cfg.activeBibleKey;
       const metaLabel = active
@@ -553,7 +564,7 @@
         : (isMain ? "현재 메인 (탭 시 맞바꾸기)" : (compareOn ? "대조로 변경" : "탭하여 대조 켜기"));
       return `
         <button class="ver-option-btn ${active ? "active" : ""}" type="button" data-pick-compare="${esc(b.key)}">
-          <span>${esc(b.label)}</span>
+          <span>${esc(b.label)}${b.custom ? ' <span style="font-size:11px;opacity:0.65;">(로컬 전용)</span>' : ""}</span>
           <span class="ver-option-meta">${metaLabel}</span>
         </button>
       `;
@@ -2764,6 +2775,7 @@
       }
 
       applyPrefs();
+      reconcileBibleKeys();
       renderVersionControls();
       updateOfflineBadge();
       updateSearchScopeLabels();
