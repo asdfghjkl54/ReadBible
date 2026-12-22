@@ -3407,9 +3407,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       // Priority 3: Remaining IndexedDB cached/custom Bibles (deduplicated strictly by label!)
       for (const customMeta of idbMap.values()) {
         const nl = normLabel(customMeta.label);
-        const isStaleCloud = customMeta.key.startsWith("cloud:") && cloudFetched;
-        if (seenLabels.has(nl) || isStaleCloud) {
-          // Prune deleted cloud Bible or stale duplicate from IndexedDB
+        // When cloud catalog is live, prune any stale non-custom cache (deleted cloud: or old root:/bibles: entries)
+        const isStaleNonCustom = cloudFetched && cloudRows.length > 0 && !customMeta.custom;
+        if (seenLabels.has(nl) || isStaleNonCustom) {
           duplicateKeysToPrune.push(customMeta.key);
           continue;
         }
@@ -4493,7 +4493,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
   function getVisibleBibles() {
     if (state.env !== "pwa" || state.isAdmin) return state.bibles;
-    // In Share Mode, hide local-only custom Bibles added in Admin Mode (show only shared Bibles)
+    // In Share Mode, strictly show ONLY Supabase shared catalog Bibles (never local/custom/stale entries)
+    const cloudOnly = state.bibles.filter((b) => b.cloud);
+    if (cloudOnly.length > 0) return cloudOnly;
     const sharedOnly = state.bibles.filter((b) => !b.custom);
     return sharedOnly.length > 0 ? sharedOnly : state.bibles;
   }
@@ -6912,7 +6914,16 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         document.body.classList.add("ios-standalone");
       }
       if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        const hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (hadController && !window.__swReloaded) {
+            window.__swReloaded = true;
+            location.reload();
+          }
+        });
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+          reg.update().catch(() => {});
+        }).catch(() => {});
       }
     }
 

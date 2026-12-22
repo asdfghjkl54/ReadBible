@@ -245,7 +245,9 @@
 
   function getVisibleBibles() {
     if (state.env !== "pwa" || state.isAdmin) return state.bibles;
-    // In Share Mode, hide local-only custom Bibles added in Admin Mode (show only shared Bibles)
+    // In Share Mode, strictly show ONLY Supabase shared catalog Bibles (never local/custom/stale entries)
+    const cloudOnly = state.bibles.filter((b) => b.cloud);
+    if (cloudOnly.length > 0) return cloudOnly;
     const sharedOnly = state.bibles.filter((b) => !b.custom);
     return sharedOnly.length > 0 ? sharedOnly : state.bibles;
   }
@@ -2661,7 +2663,16 @@
         document.body.classList.add("ios-standalone");
       }
       if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-        navigator.serviceWorker.register("./sw.js").catch(() => {});
+        const hadController = !!navigator.serviceWorker.controller;
+        navigator.serviceWorker.addEventListener("controllerchange", () => {
+          if (hadController && !window.__swReloaded) {
+            window.__swReloaded = true;
+            location.reload();
+          }
+        });
+        navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then((reg) => {
+          reg.update().catch(() => {});
+        }).catch(() => {});
       }
     }
 

@@ -341,9 +341,9 @@
       // Priority 3: Remaining IndexedDB cached/custom Bibles (deduplicated strictly by label!)
       for (const customMeta of idbMap.values()) {
         const nl = normLabel(customMeta.label);
-        const isStaleCloud = customMeta.key.startsWith("cloud:") && cloudFetched;
-        if (seenLabels.has(nl) || isStaleCloud) {
-          // Prune deleted cloud Bible or stale duplicate from IndexedDB
+        // When cloud catalog is live, prune any stale non-custom cache (deleted cloud: or old root:/bibles: entries)
+        const isStaleNonCustom = cloudFetched && cloudRows.length > 0 && !customMeta.custom;
+        if (seenLabels.has(nl) || isStaleNonCustom) {
           duplicateKeysToPrune.push(customMeta.key);
           continue;
         }
