@@ -10,9 +10,10 @@
 
   const USER_DATA_KEY = "readbible_userdata_v2";
   const IDB_NAME = "ReadBibleOfflineDB";
-  const IDB_VERSION = 2;
+  const IDB_VERSION = 3;
   const IDB_STORE = "bibles";
   const IDB_FONTS_STORE = "fonts";
+  const IDB_KIDS_STORE = "kids_assets";
 
   const DEFAULT_CATEGORIES = ["힘들 때", "힘낼 때", "슬플 때", "응원", "위로", "평안", "감사"];
 
@@ -59,7 +60,11 @@
       },
       highlights: {},
       notes: {},
-      verses: []
+      verses: [],
+      kids: {
+        completedLessons: {},
+        lastLessonId: "c1-l33"
+      }
     };
   }
 
@@ -92,6 +97,8 @@
     const highlights = (d.highlights && typeof d.highlights === "object") ? d.highlights : {};
     const notes = (d.notes && typeof d.notes === "object") ? d.notes : {};
     const verses = Array.isArray(d.verses) ? d.verses : [];
+    const kids = Object.assign({ completedLessons: {}, lastLessonId: "c1-l33" }, d.kids || {});
+    if (!kids.completedLessons || typeof kids.completedLessons !== "object") kids.completedLessons = {};
 
     // Ensure verse categories are included in cfg.categories
     const catSet = new Set(cfg.categories);
@@ -100,7 +107,7 @@
     }
     cfg.categories = Array.from(catSet);
 
-    return { config: cfg, prefs, reading, highlights, notes, verses };
+    return { config: cfg, prefs, reading, highlights, notes, verses, kids };
   }
 
   // --- IndexedDB helpers for offline Bible JSON storage ---
@@ -115,6 +122,9 @@
         }
         if (!db.objectStoreNames.contains(IDB_FONTS_STORE)) {
           db.createObjectStore(IDB_FONTS_STORE, { keyPath: "key" });
+        }
+        if (!db.objectStoreNames.contains(IDB_KIDS_STORE)) {
+          db.createObjectStore(IDB_KIDS_STORE, { keyPath: "key" });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -226,6 +236,48 @@
       return await new Promise((resolve, reject) => {
         const tx = db.transaction(IDB_FONTS_STORE, "readwrite");
         tx.objectStore(IDB_FONTS_STORE).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async function idbGetAllKidsAssets() {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_KIDS_STORE, "readonly");
+        const req = tx.objectStore(IDB_KIDS_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  async function idbPutKidsAsset(record) {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_KIDS_STORE, "readwrite");
+        tx.objectStore(IDB_KIDS_STORE).put(record);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async function idbDeleteKidsAsset(key) {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_KIDS_STORE, "readwrite");
+        tx.objectStore(IDB_KIDS_STORE).delete(key);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => reject(tx.error);
       });
@@ -730,6 +782,18 @@
     async deleteCustomFont(key) {
       await idbDeleteFont(key);
     }
+
+    async getAllKidsAssets() {
+      return await idbGetAllKidsAssets();
+    }
+
+    async saveKidsAsset(record) {
+      return await idbPutKidsAsset(record);
+    }
+
+    async deleteKidsAsset(key) {
+      return await idbDeleteKidsAsset(key);
+    }
   }
 
   // --- Scriptable Native Bridge Adapter ---
@@ -837,6 +901,9 @@
     }
 
     async loadCustomFonts() { return []; }
+    async getAllKidsAssets() { return []; }
+    async saveKidsAsset() { return false; }
+    async deleteKidsAsset() { return false; }
   }
 
   function createBackend() {

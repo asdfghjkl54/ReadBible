@@ -496,11 +496,13 @@
     state.activeNav = nav;
     clearSelection();
     $("focusDrawer").classList.add("hidden");
+    if (window.ReadBibleKids) ReadBibleKids.stopSpeaking();
+    document.documentElement.setAttribute("data-kids-mode", nav === "kids" ? "on" : "off");
     syncManuscriptEasterEgg();
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.nav === nav);
     });
-    ["reader", "plan", "search", "notes", "widget"].forEach((id) => {
+    ["reader", "plan", "search", "notes", "widget", "kids"].forEach((id) => {
       $(`view-${id}`).classList.toggle("hidden", id !== nav);
     });
 
@@ -512,6 +514,7 @@
     if (nav === "notes") renderNotes();
     if (nav === "widget") renderWidgetTab();
     if (nav === "search") updateSearchScopeLabels();
+    if (nav === "kids") renderKidsMode();
     const progBar = $("readingProgressBar");
     if (progBar && !isReader) progBar.style.width = "0%";
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -2050,6 +2053,186 @@
     renderCloudSyncUI();
   }
 
+  // --- TAB 6: Kids Mode (하나바이블 3레이어 시범) & Image Asset Manager ---
+  async function renderKidsMode() {
+    if (!window.ReadBibleKids) return;
+    await ReadBibleKids.ensureLoaded(backend);
+    const kState = ReadBibleKids.state;
+    const curriculum = kState.curriculum || { courses: [], lessons: [] };
+    const lessons = curriculum.lessons || [];
+    const kidsData = state.userData.kids || { completedLessons: {}, lastLessonId: "c1-l33" };
+    state.userData.kids = kidsData;
+
+    if (!lessons.some((l) => l.id === kState.activeLessonId)) {
+      kState.activeLessonId = kidsData.lastLessonId && lessons.some((l) => l.id === kidsData.lastLessonId)
+        ? kidsData.lastLessonId
+        : (lessons[0] ? lessons[0].id : "");
+    }
+
+    const starCount = Object.keys(kidsData.completedLessons || {}).length;
+    $("kidsStarBadge").textContent = `⭐ ${starCount}`;
+
+    $("kidsCourseChips").innerHTML = (curriculum.courses || []).map((co) => `
+      <button class="kids-course-pill ${co.active ? "active" : "planned"}" type="button" data-kids-course="${co.id}">
+        ${esc(co.name)}${co.active ? "" : " (예정)"}
+      </button>
+    `).join("");
+
+    $("kidsLessonChips").innerHTML = lessons.map((l) => {
+      const done = !!kidsData.completedLessons[l.id];
+      const active = l.id === kState.activeLessonId;
+      return `
+        <button class="kids-lesson-pill ${active ? "active" : ""}" type="button" data-kids-lesson="${esc(l.id)}">
+          <span>${done ? "⭐" : `${l.lessonNo}과`}</span>
+          <span>${esc(l.title)}</span>
+        </button>
+      `;
+    }).join("");
+
+    const lesson = lessons.find((l) => l.id === kState.activeLessonId) || lessons[0];
+    if (!lesson) {
+      $("kidsStoryCard").innerHTML = '<div class="empty" style="padding:24px;">등록된 어린이 공과가 없습니다.</div>';
+      $("kidsLayerMeta").innerHTML = "";
+      return;
+    }
+
+    const layers = lesson.layers || {};
+    const bgRes = ReadBibleKids.resolveAsset("bg", layers.bg);
+    const charRes = ReadBibleKids.resolveAsset("char", layers.char, layers.fallbackChar);
+    const propRes = ReadBibleKids.resolveAsset("prop", layers.prop);
+    const isDone = !!kidsData.completedLessons[lesson.id];
+
+    // Fetch real verse snippet from user's active Bible translation
+    let verseSnippet = "";
+    let versionName = "";
+    try {
+      const cfg = state.userData.config;
+      if (state.bibles.length && cfg.activeBibleKey) {
+        const chData = await backend.getChapter(lesson.b, lesson.c, {
+          activeBibleKey: cfg.activeBibleKey,
+          compareBibleKey: "",
+          compareEnabled: false
+        });
+        if (chData && Array.isArray(chData.verses)) {
+          versionName = chData.primaryShort || chData.primaryLabel || "";
+          const matched = chData.verses.filter((r) => r.vEnd >= lesson.vStart && r.vStart <= lesson.vEnd);
+          verseSnippet = matched.map((r) => `${r.v}. ${r.primaryText}`).join(" ");
+        }
+      }
+    } catch {}
+
+    const stageHtml = ReadBibleKids.renderStageMarkup(bgRes, charRes, propRes, layers.propAnchor);
+    $("kidsStoryCard").innerHTML = `
+      ${stageHtml}
+      <div class="kids-verse-panel">
+        <div class="kids-unit-tag">${esc(lesson.unit)} · ${lesson.lessonNo}과</div>
+        <h2 class="kids-lesson-title">${esc(lesson.title)}</h2>
+        <p class="kids-lesson-summary">${esc(lesson.summary)}</p>
+        <div class="kids-bible-box">
+          <div class="kids-bible-ref">${esc(lesson.ref)}${versionName ? ` · ${esc(versionName)}` : ""}</div>
+          <div class="kids-bible-text">${esc(verseSnippet || lesson.subtitle)}</div>
+        </div>
+        <div class="kids-actions-row">
+          <button class="btn btn-sm" type="button" data-kids-speak="1" style="background:#f3e4cc;color:#5e4029;">말씀 듣기 🔊</button>
+          <button class="btn btn-sm kids-btn-star ${isDone ? "done" : ""}" type="button" data-kids-complete="${esc(lesson.id)}">
+            ${isDone ? "⭐ 칭찬 별 완료됨" : "⭐ 칭찬 별 받기"}
+          </button>
+          <button class="btn btn-sm" type="button" data-kids-open-bible="1" style="background:var(--bg);">성경 전체 장 열기 →</button>
+        </div>
+      </div>
+    `;
+
+    const totalKb = ReadBibleKids.formatKB(
+      (bgRes.asset ? bgRes.asset.bytes : 0) +
+      (charRes.asset ? charRes.asset.bytes : 0) +
+      (propRes.asset ? propRes.asset.bytes : 0)
+    );
+    $("kidsLayerMeta").innerHTML =
+      `3레이어 조합: <code>${esc(bgRes.asset ? bgRes.asset.id : "-")}</code> + ` +
+      `<code>${esc(charRes.asset ? charRes.asset.id : "-")}</code>` +
+      `${charRes.usedFallback ? ` (요청 <code>${esc(layers.char)}</code> 미제작 → 공용 폴백)` : ""} + ` +
+      `<code>${esc(propRes.asset ? propRes.asset.id : "-")}</code> · 합계 <b>${esc(totalKb)}</b>`;
+  }
+
+  async function openKidsAssetManager() {
+    if (!window.ReadBibleKids) return;
+    await ReadBibleKids.ensureLoaded(backend);
+    renderKidsAssetManager();
+    $("kidsAssetSheet").classList.remove("hidden");
+  }
+
+  function closeKidsAssetManager() {
+    $("kidsAssetSheet").classList.add("hidden");
+  }
+
+  function renderKidsSandbox() {
+    if (!window.ReadBibleKids) return;
+    const kState = ReadBibleKids.state;
+    const bgs = ReadBibleKids.getMergedAssets("bg");
+    const chars = ReadBibleKids.getMergedAssets("char");
+    const props = ReadBibleKids.getMergedAssets("prop");
+
+    if (!bgs.some((x) => x.id === kState.sandbox.bg) && bgs[0]) kState.sandbox.bg = bgs[0].id;
+    if (!chars.some((x) => x.id === kState.sandbox.char) && chars[0]) kState.sandbox.char = chars[0].id;
+    if (!props.some((x) => x.id === kState.sandbox.prop) && props[0]) kState.sandbox.prop = props[0].id;
+
+    $("kidsSandboxBg").innerHTML = bgs.map((x) => `<option value="${esc(x.id)}">배경: ${esc(x.label)}</option>`).join("");
+    $("kidsSandboxChar").innerHTML = chars.map((x) => `<option value="${esc(x.id)}">인물: ${esc(x.label)}</option>`).join("");
+    $("kidsSandboxProp").innerHTML = props.map((x) => `<option value="${esc(x.id)}">소품: ${esc(x.label)}</option>`).join("");
+    $("kidsSandboxBg").value = kState.sandbox.bg;
+    $("kidsSandboxChar").value = kState.sandbox.char;
+    $("kidsSandboxProp").value = kState.sandbox.prop;
+
+    const bgRes = ReadBibleKids.resolveAsset("bg", kState.sandbox.bg);
+    const charRes = ReadBibleKids.resolveAsset("char", kState.sandbox.char);
+    const propRes = ReadBibleKids.resolveAsset("prop", kState.sandbox.prop);
+    const anchor = kState.sandbox.prop === "prop_rainbow" ? "top-right" : "bottom-right";
+
+    const wrap = $("kidsSandboxStageWrap");
+    wrap.className = `kids-sandbox-stage-wrap ${kState.previewRatio}`;
+    wrap.innerHTML = ReadBibleKids.renderStageMarkup(bgRes, charRes, propRes, anchor);
+    document.querySelectorAll("#kidsSandboxRatioSeg button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ratio === kState.previewRatio);
+    });
+  }
+
+  function renderKidsAssetManager() {
+    if (!window.ReadBibleKids) return;
+    const kState = ReadBibleKids.state;
+    const bgs = ReadBibleKids.getMergedAssets("bg");
+    const chars = ReadBibleKids.getMergedAssets("char");
+    const props = ReadBibleKids.getMergedAssets("prop");
+    const totalBytes = [...bgs, ...chars, ...props].reduce((s, x) => s + (x.bytes || 0), 0);
+
+    $("kidsMgrSummary").innerHTML =
+      `배경 <b>${bgs.length}</b> · 인물 <b>${chars.length}</b> · 소품 <b>${props.length}</b> (전체 합계 <b>${esc(ReadBibleKids.formatKB(totalBytes))}</b>)<br/>` +
+      `<span style="font-size:12px;color:var(--ink-muted);">브라우저에서 올린 이미지는 512px WebP로 자동 변환·저장되며, <code>Kids/assets/</code>용 파일로도 바로 내려받을 수 있습니다.</span>`;
+
+    document.querySelectorAll("#kidsMgrTabs button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.kmgrTab === kState.managerTab);
+    });
+    $("kidsUploadLayer").value = kState.managerTab;
+    $("kidsCutoutOptWrap").classList.toggle("hidden", kState.managerTab !== "char");
+
+    const list = ReadBibleKids.getMergedAssets(kState.managerTab);
+    $("kidsMgrGrid").innerHTML = list.map((a) => `
+      <div class="kids-asset-tile">
+        <div class="kids-asset-thumb ${a.layer === "bg" ? "is-bg" : ""}">
+          <img src="${esc(a.url)}" alt="${esc(a.label)}" />
+        </div>
+        <div class="kids-asset-name">${esc(a.label)}${a.custom ? " *" : ""}</div>
+        <div class="kids-asset-sub">${esc(a.id)} · ${esc(ReadBibleKids.formatKB(a.bytes))}</div>
+        <div class="kids-asset-btns">
+          <button class="kids-asset-mini-btn" type="button" data-kmgr-use="${esc(a.id)}" data-kmgr-layer="${esc(a.layer)}">미리보기</button>
+          ${a.custom ? `<button class="kids-asset-mini-btn" type="button" data-kmgr-dl="${esc(a.key)}">파일저장</button>` : ""}
+          ${a.custom ? `<button class="kids-asset-mini-btn danger" type="button" data-kmgr-del="${esc(a.key)}">삭제</button>` : ""}
+        </div>
+      </div>
+    `).join("") || '<div class="empty" style="grid-column:1/-1;padding:12px 0;">이 레이어에 등록된 에셋이 없습니다.</div>';
+
+    renderKidsSandbox();
+  }
+
   // --- Event Wiring ---
   function bindEvents() {
     // Bottom nav
@@ -2061,6 +2244,179 @@
     $("wordmarkHomeBtn").addEventListener("click", openPickerSheet);
     $("wordmarkOtherBtn").addEventListener("click", () => switchNav("reader"));
     $("bookPickerBtn").addEventListener("click", openPickerSheet);
+    $("kidsModeBtn").addEventListener("click", () => switchNav("kids"));
+    $("kidsExitBtn").addEventListener("click", () => switchNav("reader"));
+    $("kidsOpenManagerBtn").addEventListener("click", openKidsAssetManager);
+    $("adminOpenKidsManagerBtn").addEventListener("click", openKidsAssetManager);
+    $("adminOpenKidsViewBtn").addEventListener("click", () => switchNav("kids"));
+
+    // Kids Mode view events
+    $("kidsCourseChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-kids-course]");
+      if (!btn) return;
+      if (Number(btn.dataset.kidsCourse) !== 1) {
+        showToast("2~6과정은 1과정 시범 운영 후 순차 확장 예정입니다");
+      }
+    });
+    $("kidsLessonChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-kids-lesson]");
+      if (!btn || !window.ReadBibleKids) return;
+      ReadBibleKids.stopSpeaking();
+      ReadBibleKids.state.activeLessonId = btn.dataset.kidsLesson;
+      state.userData.kids = state.userData.kids || { completedLessons: {}, lastLessonId: "" };
+      state.userData.kids.lastLessonId = btn.dataset.kidsLesson;
+      saveState();
+      renderKidsMode();
+    });
+    $("kidsStoryCard").addEventListener("click", (e) => {
+      if (!window.ReadBibleKids) return;
+      const kState = ReadBibleKids.state;
+      const lesson = ((kState.curriculum && kState.curriculum.lessons) || []).find((l) => l.id === kState.activeLessonId);
+      if (!lesson) return;
+
+      if (e.target.closest("[data-kids-speak]")) {
+        const bibleTxt = $("kidsStoryCard").querySelector(".kids-bible-text")?.textContent || "";
+        const ok = ReadBibleKids.speakKorean(`${lesson.title}. ${lesson.summary} ${lesson.ref}. ${bibleTxt}`);
+        showToast(ok ? "말씀을 읽어드리고 있어요 🔊" : "이 기기에서는 음성 낭독을 지원하지 않습니다");
+        return;
+      }
+      const comp = e.target.closest("[data-kids-complete]");
+      if (comp) {
+        const id = comp.dataset.kidsComplete;
+        state.userData.kids = state.userData.kids || { completedLessons: {}, lastLessonId: id };
+        if (state.userData.kids.completedLessons[id]) {
+          delete state.userData.kids.completedLessons[id];
+          saveState("칭찬 별을 취소했어요");
+        } else {
+          state.userData.kids.completedLessons[id] = BibleEngine.formatLocalDate(new Date());
+          saveState("⭐ 칭찬 별을 받았어요!");
+        }
+        renderKidsMode();
+        return;
+      }
+      if (e.target.closest("[data-kids-open-bible]")) {
+        switchNav("reader");
+        loadChapter(lesson.b, lesson.c, lesson.vStart);
+      }
+    });
+
+    // Kids Image Asset Manager events
+    $("kidsAssetCloseBtn").addEventListener("click", closeKidsAssetManager);
+    $("kidsAssetSheet").addEventListener("click", (e) => {
+      if (e.target.id === "kidsAssetSheet") closeKidsAssetManager();
+    });
+    $("kidsMgrTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-kmgr-tab]");
+      if (!btn || !window.ReadBibleKids) return;
+      ReadBibleKids.state.managerTab = btn.dataset.kmgrTab;
+      renderKidsAssetManager();
+    });
+    $("kidsUploadLayer").addEventListener("change", () => {
+      const layer = $("kidsUploadLayer").value;
+      $("kidsCutoutOptWrap").classList.toggle("hidden", layer !== "char");
+      if (window.ReadBibleKids) {
+        ReadBibleKids.state.managerTab = layer;
+        renderKidsAssetManager();
+      }
+    });
+    $("kidsUploadFileInput").addEventListener("change", () => {
+      const f = $("kidsUploadFileInput").files && $("kidsUploadFileInput").files[0];
+      $("kidsUploadFileName").textContent = f ? f.name : "이미지 선택 (.jpg/.png/.svg)";
+      if (f && !$("kidsUploadSlug").value.trim() && window.ReadBibleKids) {
+        $("kidsUploadSlug").value = ReadBibleKids.sanitizeSlug(f.name, $("kidsUploadLayer").value);
+      }
+    });
+    $("kidsAssetUploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!window.ReadBibleKids) return;
+      const f = $("kidsUploadFileInput").files && $("kidsUploadFileInput").files[0];
+      if (!f) { showToast("이미지 파일을 먼저 선택해 주세요"); return; }
+      const layer = $("kidsUploadLayer").value;
+      const id = ReadBibleKids.sanitizeSlug($("kidsUploadSlug").value || f.name, layer);
+      const label = $("kidsUploadLabel").value.trim() || id;
+      const removeWhiteBg = $("kidsCutoutCheck").checked;
+      const btn = $("kidsUploadSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "512px WebP 변환 중...";
+      try {
+        const res = await ReadBibleKids.processUploadedKidsFile(f, layer, { removeWhiteBg });
+        const key = `${layer}:${id}`;
+        const record = {
+          key,
+          layer,
+          id,
+          label,
+          dataUrl: res.dataUrl,
+          bytes: res.bytes,
+          mime: res.mime,
+          ext: res.ext,
+          custom: true,
+          updatedAt: new Date().toISOString()
+        };
+        await backend.saveKidsAsset(record);
+        ReadBibleKids.state.customAssets.set(key, record);
+        ReadBibleKids.state.sandbox[layer] = id;
+        $("kidsUploadSlug").value = "";
+        $("kidsUploadLabel").value = "";
+        $("kidsUploadFileInput").value = "";
+        $("kidsUploadFileName").textContent = "이미지 선택 (.jpg/.png/.svg)";
+        renderKidsAssetManager();
+        if (state.activeNav === "kids") renderKidsMode();
+        showToast(`${id}.${res.ext} (${ReadBibleKids.formatKB(res.bytes)}) 저장 완료!`);
+      } catch (err) {
+        showToast(err.message || "이미지 변환 실패");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "변환 후 즉시 적용";
+      }
+    });
+    $("kidsMgrGrid").addEventListener("click", async (e) => {
+      if (!window.ReadBibleKids) return;
+      const useBtn = e.target.closest("[data-kmgr-use]");
+      if (useBtn) {
+        ReadBibleKids.state.sandbox[useBtn.dataset.kmgrLayer] = useBtn.dataset.kmgrUse;
+        renderKidsSandbox();
+        return;
+      }
+      const dlBtn = e.target.closest("[data-kmgr-dl]");
+      if (dlBtn) {
+        const rec = ReadBibleKids.state.customAssets.get(dlBtn.dataset.kmgrDl);
+        if (rec) {
+          const a = document.createElement("a");
+          a.href = rec.dataUrl;
+          a.download = `${rec.id}.${rec.ext || "webp"}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast(`Kids/assets/${rec.layer}/${rec.id}.${rec.ext || "webp"} 다운로드됨`);
+        }
+        return;
+      }
+      const delBtn = e.target.closest("[data-kmgr-del]");
+      if (delBtn) {
+        const key = delBtn.dataset.kmgrDel;
+        await backend.deleteKidsAsset(key);
+        ReadBibleKids.state.customAssets.delete(key);
+        renderKidsAssetManager();
+        if (state.activeNav === "kids") renderKidsMode();
+        showToast("커스텀 이미지가 삭제되었습니다");
+      }
+    });
+    $("kidsSandboxRatioSeg").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-ratio]");
+      if (!btn || !window.ReadBibleKids) return;
+      ReadBibleKids.state.previewRatio = btn.dataset.ratio;
+      renderKidsSandbox();
+    });
+    ["kidsSandboxBg", "kidsSandboxChar", "kidsSandboxProp"].forEach((selId) => {
+      $(selId).addEventListener("change", () => {
+        if (!window.ReadBibleKids) return;
+        ReadBibleKids.state.sandbox.bg = $("kidsSandboxBg").value;
+        ReadBibleKids.state.sandbox.char = $("kidsSandboxChar").value;
+        ReadBibleKids.state.sandbox.prop = $("kidsSandboxProp").value;
+        renderKidsSandbox();
+      });
+    });
 
     // Main / Compare version strip & dedicated version sheet
     $("mainVerBtn").addEventListener("click", openVersionSheet);
@@ -3443,7 +3799,11 @@
           ReadBibleCloud.ensureAutoConnected();
         }
         const readMatch = hash.match(/^#read\/(\d+)\/(\d+)(?:\/(\d+))?/);
-        if (readMatch) {
+        if (/^#kids\/?$/i.test(hash)) {
+          const cur = state.userData.reading.current || { b: 0, c: 1 };
+          await loadChapter(cur.b, cur.c);
+          switchNav("kids");
+        } else if (readMatch) {
           await loadChapter(Number(readMatch[1]), Number(readMatch[2]), readMatch[3] ? Number(readMatch[3]) : null);
         } else {
           const cur = state.userData.reading.current || { b: 0, c: 1 };

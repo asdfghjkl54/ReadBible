@@ -10,3 +10,7 @@ desktop.ini
 BibleApp/bible.json
 BibleApp/bibles/*.json
 BibleApp/my_verses.json
+
+# 어린이 모드 대용량 AI 원본(1024px+) 및 참고 PDF는 로컬 보관 (Git 배포 제외)
+Kids/masters/
+Kids/docs/*.pdf

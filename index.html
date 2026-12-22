@@ -33,6 +33,7 @@
             <span class="status-badge-text" id="currentChapterTitle">책 펴는중</span>
             <span style="color:var(--ink-graphite);font-size:11px;">▾</span>
           </button>
+          <button class="text-link-btn" id="kidsModeBtn" type="button" title="어린이 말씀 모드 (하나바이블 시범)">어린이</button>
           <button class="text-link-btn" id="focusModeBtn" type="button" title="스크롤 포커스 모드 열기"><span class="focus-btn-dot hidden" id="focusBtnDot"></span>포커스</button>
           <button class="text-link-btn" id="displaySettingsBtn" type="button" title="읽기 설정">Aa</button>
         </div>
@@ -281,6 +282,17 @@
         </div>
       </div>
 
+      <div class="section-label">어린이 모드 · 3레이어 이미지 관리</div>
+      <div class="card">
+        <div style="font-size:13.5px;color:var(--ink-compare);line-height:1.6;margin-bottom:12px;">
+          <code>Kids/assets/</code>의 배경(WebP)·인물(투명 WebP)·소품(SVG)을 미리보고, 새 이미지를 512px WebP(+자동 누끼)로 변환·테스트할 수 있습니다.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="adminOpenKidsManagerBtn" type="button">어린이 이미지 관리 열기</button>
+          <button class="btn btn-sm" id="adminOpenKidsViewBtn" type="button" style="background:var(--bg);">어린이 모드 미리보기 →</button>
+        </div>
+      </div>
+
       <div class="section-label">로컬 백업 · Scriptable 수동 동기화</div>
       <div class="card">
         <div style="font-size:14px;color:var(--ink-compare);line-height:1.65;margin-bottom:14px;">
@@ -302,6 +314,30 @@
         </div>
       </div>
     </div>
+  </main>
+
+  <!-- TAB 6 (Overlay Mode): 어린이 말씀 모드 (하나바이블 3레이어 시범) -->
+  <main class="main hidden" id="view-kids">
+    <div class="kids-topbar">
+      <div>
+        <div class="kids-kicker">하나바이블 시범 · 3레이어 그림책 성경</div>
+        <h1 class="kids-headline">어린이 말씀 여행</h1>
+      </div>
+      <div class="kids-topbar-actions">
+        <span class="kids-star-badge" id="kidsStarBadge">⭐ 0</span>
+        <button class="btn btn-sm" id="kidsOpenManagerBtn" type="button" style="background:var(--surface);">이미지 관리</button>
+        <button class="btn btn-sm btn-primary" id="kidsExitBtn" type="button">일반 모드</button>
+      </div>
+    </div>
+
+    <div class="kids-course-strip" id="kidsCourseChips"></div>
+    <div class="kids-lesson-strip" id="kidsLessonChips"></div>
+
+    <section class="kids-story-card" id="kidsStoryCard">
+      <div class="empty" style="padding:28px;">어린이 말씀 그림책을 불러오는 중...</div>
+    </section>
+
+    <div class="kids-layer-meta" id="kidsLayerMeta"></div>
   </main>
 
   <!-- Non-Blocking Live Focus Mode Customizer Drawer -->
@@ -627,12 +663,74 @@
     </div>
   </div>
 
+  <!-- Sheet: Kids 3-Layer Image Asset Manager -->
+  <div class="sheet-backdrop hidden" id="kidsAssetSheet">
+    <div class="sheet kids-manager-sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">어린이 모드 이미지 관리</div>
+        <button class="text-link-btn" id="kidsAssetCloseBtn" type="button">닫기</button>
+      </div>
+      <div class="kids-mgr-summary" id="kidsMgrSummary">에셋 목록 불러오는 중...</div>
+
+      <div class="seg-tabs" id="kidsMgrTabs">
+        <button class="active" data-kmgr-tab="bg" type="button">배경 (bg)</button>
+        <button data-kmgr-tab="char" type="button">인물 (char)</button>
+        <button data-kmgr-tab="prop" type="button">소품 (prop)</button>
+      </div>
+
+      <div class="kids-mgr-grid" id="kidsMgrGrid"></div>
+
+      <div class="kids-mgr-upload-box">
+        <div style="font-weight:600;font-size:14px;margin-bottom:8px;">+ 새 이미지 추가 (자동 512px WebP · 누끼 변환)</div>
+        <form id="kidsAssetUploadForm" class="kids-mgr-form">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <select class="input" id="kidsUploadLayer" style="background:var(--surface);padding:8px 12px;font-size:13.5px;">
+              <option value="bg">① 배경 (bg_)</option>
+              <option value="char">② 인물 (char_)</option>
+              <option value="prop">③ 소품 (prop_)</option>
+            </select>
+            <input class="input" id="kidsUploadSlug" type="text" placeholder="파일 ID (예: char_noah)" style="background:var(--surface);padding:8px 12px;font-size:13.5px;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input class="input" id="kidsUploadLabel" type="text" placeholder="표시 이름 (예: 노아)" style="background:var(--surface);padding:8px 12px;font-size:13.5px;" />
+            <label class="btn btn-sm" style="background:var(--surface);cursor:pointer;justify-content:center;">
+              <span id="kidsUploadFileName">이미지 선택 (.jpg/.png/.svg)</span>
+              <input type="file" id="kidsUploadFileInput" accept=".jpg,.jpeg,.png,.webp,.svg" class="hidden" />
+            </label>
+          </div>
+          <label id="kidsCutoutOptWrap" class="hidden" style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-compare);cursor:pointer;">
+            <input type="checkbox" id="kidsCutoutCheck" checked />
+            <span>흰 배경(#FFFFFF) 자동 투명화(누끼) 적용</span>
+          </label>
+          <button class="btn btn-primary btn-sm" type="submit" id="kidsUploadSubmitBtn">변환 후 즉시 적용</button>
+        </form>
+      </div>
+
+      <div class="kids-mgr-sandbox">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <span style="font-weight:600;font-size:14px;">3레이어 조합 테스트</span>
+          <div class="layout-seg" id="kidsSandboxRatioSeg">
+            <button type="button" data-ratio="portrait" class="active">세로 3:4</button>
+            <button type="button" data-ratio="landscape">가로 16:9</button>
+          </div>
+        </div>
+        <div class="kids-sandbox-selects">
+          <select class="input" id="kidsSandboxBg" style="background:var(--bg);padding:6px 10px;font-size:12.5px;"></select>
+          <select class="input" id="kidsSandboxChar" style="background:var(--bg);padding:6px 10px;font-size:12.5px;"></select>
+          <select class="input" id="kidsSandboxProp" style="background:var(--bg);padding:6px 10px;font-size:12.5px;"></select>
+        </div>
+        <div class="kids-sandbox-stage-wrap portrait" id="kidsSandboxStageWrap"></div>
+      </div>
+    </div>
+  </div>
+
   <div class="toast" id="toast"></div>
 
   <script src="./js/bible-engine.js"></script>
   <script src="./js/storage.js"></script>
   <script src="./js/cloud-sync.js"></script>
   <script src="./js/study-tools.js"></script>
+  <script src="./js/kids-mode.js"></script>
   <script src="./js/app.js"></script>
 </body>
 </html>

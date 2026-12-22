@@ -1,4 +1,4 @@
-const CACHE_NAME = "readbible-v4.2.1";
+const CACHE_NAME = "readbible-v4.3.0";
 const APP_SHELL = [
   "./",
   "./index.html",
@@ -13,6 +13,7 @@ const APP_SHELL = [
   "./js/cloud-sync.js",
   "./js/bible-engine.js",
   "./js/study-tools.js",
+  "./js/kids-mode.js",
   "./js/app.js",
   "./BibleApp/bibles.json"
 ];

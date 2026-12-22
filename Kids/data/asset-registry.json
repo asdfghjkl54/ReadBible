@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "cardSize": 512,
+  "fallbacks": {
+    "bg": "bg_field",
+    "char": "char_common_child",
+    "prop": "prop_lamb"
+  },
+  "bg": [
+    {
+      "id": "bg_field",
+      "label": "유대 들판 · 목초지",
+      "path": "Kids/assets/bg/bg_field.webp",
+      "bytes": 26570
+    },
+    {
+      "id": "bg_mount_sinai",
+      "label": "시내산 · 광야",
+      "path": "Kids/assets/bg/bg_mount_sinai.webp",
+      "bytes": 16666
+    }
+  ],
+  "char": [
+    {
+      "id": "char_common_child",
+      "label": "공용 어린이",
+      "path": "Kids/assets/char/char_common_child.webp",
+      "bytes": 25876
+    },
+    {
+      "id": "char_david_shepherd",
+      "label": "목동 다윗",
+      "path": "Kids/assets/char/char_david_shepherd.webp",
+      "bytes": 30000
+    },
+    {
+      "id": "char_moses",
+      "label": "모세",
+      "path": "Kids/assets/char/char_moses.webp",
+      "bytes": 31532
+    }
+  ],
+  "prop": [
+    {
+      "id": "prop_ark",
+      "label": "노아의 방주",
+      "path": "Kids/assets/prop/prop_ark.svg",
+      "bytes": 1275
+    },
+    {
+      "id": "prop_five_stones",
+      "label": "물매와 돌 다섯 개",
+      "path": "Kids/assets/prop/prop_five_stones.svg",
+      "bytes": 1177
+    },
+    {
+      "id": "prop_lamb",
+      "label": "어린 양",
+      "path": "Kids/assets/prop/prop_lamb.svg",
+      "bytes": 1396
+    },
+    {
+      "id": "prop_rainbow",
+      "label": "언약의 무지개",
+      "path": "Kids/assets/prop/prop_rainbow.svg",
+      "bytes": 837
+    },
+    {
+      "id": "prop_two_tablets",
+      "label": "십계명 두 돌판",
+      "path": "Kids/assets/prop/prop_two_tablets.svg",
+      "bytes": 1146
+    }
+  ],
+  "totalBytes": 136475
+}

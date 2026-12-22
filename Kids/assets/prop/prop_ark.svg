@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" preserveAspectRatio="xMidYMid meet">
+  <!-- Biblically faithful Noah's Ark: rectangular timber barge (Gen 6:15 300x50x30 ratio) -->
+  <g stroke="#5E4029" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Gentle water wave beneath -->
+    <path d="M28 192 Q64 180 100 192 T172 192 T228 192 L228 210 L28 210 Z" fill="#9BC7DB" stroke="none"/>
+    <path d="M28 192 Q64 180 100 192 T172 192 T228 192" fill="none" stroke="#5E8FA8" stroke-width="5"/>
+    <!-- Rectangular wooden barge hull (three decks) -->
+    <rect x="34" y="106" width="188" height="84" rx="10" fill="#B9804D"/>
+    <!-- Upper roof overhang & ventilation skylight (Gen 6:16) -->
+    <path d="M28 106 L52 84 L204 84 L228 106 Z" fill="#9A6438"/>
+    <rect x="64" y="96" width="128" height="10" rx="3" fill="#F5E5B8"/>
+    <!-- Horizontal gopher-wood planks -->
+    <line x1="36" y1="134" x2="220" y2="134" stroke="#8C5932" stroke-width="4"/>
+    <line x1="36" y1="162" x2="220" y2="162" stroke="#8C5932" stroke-width="4"/>
+    <!-- Side door (Gen 6:16) -->
+    <rect x="108" y="138" width="40" height="48" rx="6" fill="#8C5932"/>
+    <line x1="128" y1="138" x2="128" y2="186" stroke="#5E4029" stroke-width="3.5"/>
+  </g>
+</svg>

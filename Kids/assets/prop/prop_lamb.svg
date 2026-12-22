@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" preserveAspectRatio="xMidYMid meet">
+  <!-- Gentle storybook lamb (Ps 23 / 1 Sam 17) -->
+  <g stroke="#5E4029" stroke-width="5" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Legs -->
+    <line x1="94" y1="176" x2="94" y2="206" stroke-width="7"/>
+    <line x1="116" y1="178" x2="116" y2="206" stroke-width="7"/>
+    <line x1="156" y1="178" x2="156" y2="206" stroke-width="7"/>
+    <line x1="174" y1="174" x2="174" y2="204" stroke-width="7"/>
+    <!-- Fluffy wool body -->
+    <path d="M84 134 C82 110, 108 100, 126 108 C142 96, 172 104, 178 124 C196 128, 200 154, 186 168 C178 182, 152 186, 134 180 C114 186, 88 180, 82 164 C72 154, 74 140, 84 134 Z" fill="#FAF4E6"/>
+    <!-- Cute ears -->
+    <ellipse cx="56" cy="126" rx="14" ry="8" transform="rotate(-24 56 126)" fill="#DFC3A5"/>
+    <ellipse cx="102" cy="126" rx="14" ry="8" transform="rotate(22 102 126)" fill="#DFC3A5"/>
+    <!-- Head -->
+    <ellipse cx="79" cy="138" rx="26" ry="24" fill="#F0D9C0"/>
+    <!-- Top wool puff -->
+    <path d="M62 122 C66 110, 88 110, 94 122 C84 126, 70 126, 62 122 Z" fill="#FAF4E6"/>
+    <!-- Eyes & gentle smile -->
+    <circle cx="70" cy="136" r="3" fill="#5E4029" stroke="none"/>
+    <circle cx="88" cy="136" r="3" fill="#5E4029" stroke="none"/>
+    <path d="M74 148 Q79 153 84 148" fill="none" stroke-width="3.5"/>
+  </g>
+</svg>

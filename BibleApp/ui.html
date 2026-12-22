@@ -2510,6 +2510,418 @@ html[data-manuscript] #view-reader .chapter-footer {
 .theme-opt[data-set-msbg="greek"]  { background: #ebe0c6; color: #24160a; }
 .theme-opt[data-set-msbg="off"]    { background: var(--bg); color: var(--ink-muted); }
 
+/* ============================================================================
+ * ReadBible Kids Mode (하나바이블 3레이어 시범) & Asset Manager Styles
+ * Follows Kids/docs/readbible-kids.md:
+ *   - 1:1 masters -> bg(cover) + char(contain, short-side) + prop(SVG meet)
+ *   - Warm storybook paper surface, zero distortion across Portrait & Landscape
+ * ============================================================================ */
+html[data-kids-mode="on"] {
+  --bg: #f5efe4;
+  --bg-glass: rgba(245, 239, 228, 0.92);
+  --surface: #fffdf9;
+  --hairline: rgba(94, 64, 41, 0.12);
+  --hairline-strong: rgba(94, 64, 41, 0.22);
+  --ink: #2c2117;
+  --ink-heading: #3a2a1c;
+  --ink-compare: #614d3b;
+  --ink-muted: #7e6955;
+  --cta-bg: #5e4029;
+  --cta-ink: #fffaf0;
+}
+
+.kids-topbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.kids-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8f5c2c;
+  margin-bottom: 4px;
+}
+
+.kids-headline {
+  margin: 0;
+  font-family: var(--font-ridi), var(--font-inter);
+  font-size: clamp(24px, 6vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.kids-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kids-star-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fdecc8;
+  color: #7c4d14;
+  border-radius: var(--radius-badges);
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kids-course-strip,
+.kids-lesson-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+  margin-bottom: 12px;
+}
+
+.kids-course-strip::-webkit-scrollbar,
+.kids-lesson-strip::-webkit-scrollbar { display: none; }
+
+.kids-course-pill {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.kids-course-pill.active {
+  background: #5e4029;
+  color: #fffaf0;
+  font-weight: 600;
+}
+
+.kids-course-pill.planned {
+  opacity: 0.55;
+}
+
+.kids-lesson-pill {
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kids-lesson-pill.active {
+  background: #f5e2c2;
+  border-color: #c99253;
+  color: #3a2310;
+  font-weight: 700;
+}
+
+.kids-story-card {
+  background: var(--surface);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(68, 45, 22, 0.08);
+  margin-bottom: 14px;
+}
+
+/* Responsive 3-Layer Illustration Stage (clamped 3:4 on mobile, 16:9 on iPad/wide) */
+.kids-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 460px;
+  overflow: hidden;
+  background: #e9dec8;
+}
+
+@media (min-width: 640px) {
+  .kids-stage {
+    aspect-ratio: 16 / 9;
+    max-height: 420px;
+  }
+}
+
+.kids-layer-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+  user-select: none;
+  pointer-events: none;
+}
+
+.kids-layer-char {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 76%;
+  width: auto;
+  max-width: 78%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 12px rgba(58, 40, 20, 0.18));
+  user-select: none;
+  pointer-events: none;
+}
+
+.kids-layer-prop {
+  position: absolute;
+  width: clamp(72px, 20%, 108px);
+  height: clamp(72px, 20%, 108px);
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(58, 40, 20, 0.16));
+  user-select: none;
+  pointer-events: none;
+}
+
+.kids-layer-prop.is-bottom-right {
+  bottom: 9%;
+  right: 8%;
+}
+
+.kids-layer-prop.is-top-right {
+  top: 9%;
+  right: 9%;
+  width: clamp(86px, 24%, 126px);
+  height: clamp(86px, 24%, 126px);
+}
+
+.kids-verse-panel {
+  padding: 20px 22px 24px;
+}
+
+.kids-unit-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f3e4cc;
+  color: #7c4d21;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: var(--radius-badges);
+  margin-bottom: 10px;
+}
+
+.kids-lesson-title {
+  margin: 0 0 6px;
+  font-family: var(--font-ridi), var(--font-inter);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.kids-lesson-summary {
+  margin: 0 0 14px;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--ink-compare);
+  word-break: keep-all;
+}
+
+.kids-bible-box {
+  background: #f8f2e7;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.kids-bible-ref {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8f5c2c;
+  margin-bottom: 6px;
+}
+
+.kids-bible-text {
+  font-family: var(--font-ridi), var(--reading-font);
+  font-size: 16.5px;
+  line-height: 1.8;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.kids-actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kids-btn-star {
+  background: #f5b942;
+  color: #2c1b06;
+  font-weight: 700;
+}
+
+.kids-btn-star.done {
+  background: #e6d7be;
+  color: #5e4029;
+}
+
+.kids-layer-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.6;
+  padding: 4px 4px 16px;
+}
+
+/* Kids Image Asset Manager Sheet */
+.kids-mgr-summary {
+  font-size: 13px;
+  color: var(--ink-compare);
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+
+.kids-mgr-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.kids-asset-tile {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kids-asset-thumb {
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(45deg, rgba(0, 0, 0, 0.05) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(0, 0, 0, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.05) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.05) 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+  background-color: var(--surface);
+}
+
+.kids-asset-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.kids-asset-thumb.is-bg img { object-fit: cover; }
+
+.kids-asset-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-asset-sub {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-asset-btns {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.kids-asset-mini-btn {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-heading);
+  border-radius: 8px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.kids-asset-mini-btn.danger {
+  color: var(--danger);
+}
+
+.kids-mgr-upload-box {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+
+.kids-mgr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kids-mgr-sandbox {
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.kids-sandbox-selects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.kids-sandbox-stage-wrap {
+  border-radius: 16px;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+.kids-sandbox-stage-wrap.portrait {
+  max-width: 280px;
+}
+
+.kids-sandbox-stage-wrap.portrait .kids-stage {
+  aspect-ratio: 3 / 4;
+}
+
+.kids-sandbox-stage-wrap.landscape {
+  max-width: 100%;
+}
+
+.kids-sandbox-stage-wrap.landscape .kids-stage {
+  aspect-ratio: 16 / 9;
+}
+
+@media (max-width: 480px) {
+  .kids-mgr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kids-sandbox-selects { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 480px) {
   .main { padding: 20px 16px 36px; }
   .card { padding: 18px; }
@@ -2545,6 +2957,7 @@ html[data-manuscript] #view-reader .chapter-footer {
             <span class="status-badge-text" id="currentChapterTitle">책 펴는중</span>
             <span style="color:var(--ink-graphite);font-size:11px;">▾</span>
           </button>
+          <button class="text-link-btn" id="kidsModeBtn" type="button" title="어린이 말씀 모드 (하나바이블 시범)">어린이</button>
           <button class="text-link-btn" id="focusModeBtn" type="button" title="스크롤 포커스 모드 열기"><span class="focus-btn-dot hidden" id="focusBtnDot"></span>포커스</button>
           <button class="text-link-btn" id="displaySettingsBtn" type="button" title="읽기 설정">Aa</button>
         </div>
@@ -2793,6 +3206,17 @@ html[data-manuscript] #view-reader .chapter-footer {
         </div>
       </div>
 
+      <div class="section-label">어린이 모드 · 3레이어 이미지 관리</div>
+      <div class="card">
+        <div style="font-size:13.5px;color:var(--ink-compare);line-height:1.6;margin-bottom:12px;">
+          <code>Kids/assets/</code>의 배경(WebP)·인물(투명 WebP)·소품(SVG)을 미리보고, 새 이미지를 512px WebP(+자동 누끼)로 변환·테스트할 수 있습니다.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" id="adminOpenKidsManagerBtn" type="button">어린이 이미지 관리 열기</button>
+          <button class="btn btn-sm" id="adminOpenKidsViewBtn" type="button" style="background:var(--bg);">어린이 모드 미리보기 →</button>
+        </div>
+      </div>
+
       <div class="section-label">로컬 백업 · Scriptable 수동 동기화</div>
       <div class="card">
         <div style="font-size:14px;color:var(--ink-compare);line-height:1.65;margin-bottom:14px;">
@@ -2814,6 +3238,30 @@ html[data-manuscript] #view-reader .chapter-footer {
         </div>
       </div>
     </div>
+  </main>
+
+  <!-- TAB 6 (Overlay Mode): 어린이 말씀 모드 (하나바이블 3레이어 시범) -->
+  <main class="main hidden" id="view-kids">
+    <div class="kids-topbar">
+      <div>
+        <div class="kids-kicker">하나바이블 시범 · 3레이어 그림책 성경</div>
+        <h1 class="kids-headline">어린이 말씀 여행</h1>
+      </div>
+      <div class="kids-topbar-actions">
+        <span class="kids-star-badge" id="kidsStarBadge">⭐ 0</span>
+        <button class="btn btn-sm" id="kidsOpenManagerBtn" type="button" style="background:var(--surface);">이미지 관리</button>
+        <button class="btn btn-sm btn-primary" id="kidsExitBtn" type="button">일반 모드</button>
+      </div>
+    </div>
+
+    <div class="kids-course-strip" id="kidsCourseChips"></div>
+    <div class="kids-lesson-strip" id="kidsLessonChips"></div>
+
+    <section class="kids-story-card" id="kidsStoryCard">
+      <div class="empty" style="padding:28px;">어린이 말씀 그림책을 불러오는 중...</div>
+    </section>
+
+    <div class="kids-layer-meta" id="kidsLayerMeta"></div>
   </main>
 
   <!-- Non-Blocking Live Focus Mode Customizer Drawer -->
@@ -3136,6 +3584,67 @@ html[data-manuscript] #view-reader .chapter-footer {
         <button class="text-link-btn" id="morphSheetCloseBtn" type="button">닫기</button>
       </div>
       <div id="morphSheetBody"></div>
+    </div>
+  </div>
+
+  <!-- Sheet: Kids 3-Layer Image Asset Manager -->
+  <div class="sheet-backdrop hidden" id="kidsAssetSheet">
+    <div class="sheet kids-manager-sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">어린이 모드 이미지 관리</div>
+        <button class="text-link-btn" id="kidsAssetCloseBtn" type="button">닫기</button>
+      </div>
+      <div class="kids-mgr-summary" id="kidsMgrSummary">에셋 목록 불러오는 중...</div>
+
+      <div class="seg-tabs" id="kidsMgrTabs">
+        <button class="active" data-kmgr-tab="bg" type="button">배경 (bg)</button>
+        <button data-kmgr-tab="char" type="button">인물 (char)</button>
+        <button data-kmgr-tab="prop" type="button">소품 (prop)</button>
+      </div>
+
+      <div class="kids-mgr-grid" id="kidsMgrGrid"></div>
+
+      <div class="kids-mgr-upload-box">
+        <div style="font-weight:600;font-size:14px;margin-bottom:8px;">+ 새 이미지 추가 (자동 512px WebP · 누끼 변환)</div>
+        <form id="kidsAssetUploadForm" class="kids-mgr-form">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <select class="input" id="kidsUploadLayer" style="background:var(--surface);padding:8px 12px;font-size:13.5px;">
+              <option value="bg">① 배경 (bg_)</option>
+              <option value="char">② 인물 (char_)</option>
+              <option value="prop">③ 소품 (prop_)</option>
+            </select>
+            <input class="input" id="kidsUploadSlug" type="text" placeholder="파일 ID (예: char_noah)" style="background:var(--surface);padding:8px 12px;font-size:13.5px;" />
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+            <input class="input" id="kidsUploadLabel" type="text" placeholder="표시 이름 (예: 노아)" style="background:var(--surface);padding:8px 12px;font-size:13.5px;" />
+            <label class="btn btn-sm" style="background:var(--surface);cursor:pointer;justify-content:center;">
+              <span id="kidsUploadFileName">이미지 선택 (.jpg/.png/.svg)</span>
+              <input type="file" id="kidsUploadFileInput" accept=".jpg,.jpeg,.png,.webp,.svg" class="hidden" />
+            </label>
+          </div>
+          <label id="kidsCutoutOptWrap" class="hidden" style="display:flex;align-items:center;gap:6px;font-size:12.5px;color:var(--ink-compare);cursor:pointer;">
+            <input type="checkbox" id="kidsCutoutCheck" checked />
+            <span>흰 배경(#FFFFFF) 자동 투명화(누끼) 적용</span>
+          </label>
+          <button class="btn btn-primary btn-sm" type="submit" id="kidsUploadSubmitBtn">변환 후 즉시 적용</button>
+        </form>
+      </div>
+
+      <div class="kids-mgr-sandbox">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+          <span style="font-weight:600;font-size:14px;">3레이어 조합 테스트</span>
+          <div class="layout-seg" id="kidsSandboxRatioSeg">
+            <button type="button" data-ratio="portrait" class="active">세로 3:4</button>
+            <button type="button" data-ratio="landscape">가로 16:9</button>
+          </div>
+        </div>
+        <div class="kids-sandbox-selects">
+          <select class="input" id="kidsSandboxBg" style="background:var(--bg);padding:6px 10px;font-size:12.5px;"></select>
+          <select class="input" id="kidsSandboxChar" style="background:var(--bg);padding:6px 10px;font-size:12.5px;"></select>
+          <select class="input" id="kidsSandboxProp" style="background:var(--bg);padding:6px 10px;font-size:12.5px;"></select>
+        </div>
+        <div class="kids-sandbox-stage-wrap portrait" id="kidsSandboxStageWrap"></div>
+      </div>
     </div>
   </div>
 
@@ -3789,9 +4298,10 @@ html[data-manuscript] #view-reader .chapter-footer {
 
   const USER_DATA_KEY = "readbible_userdata_v2";
   const IDB_NAME = "ReadBibleOfflineDB";
-  const IDB_VERSION = 2;
+  const IDB_VERSION = 3;
   const IDB_STORE = "bibles";
   const IDB_FONTS_STORE = "fonts";
+  const IDB_KIDS_STORE = "kids_assets";
 
   const DEFAULT_CATEGORIES = ["힘들 때", "힘낼 때", "슬플 때", "응원", "위로", "평안", "감사"];
 
@@ -3838,7 +4348,11 @@ html[data-manuscript] #view-reader .chapter-footer {
       },
       highlights: {},
       notes: {},
-      verses: []
+      verses: [],
+      kids: {
+        completedLessons: {},
+        lastLessonId: "c1-l33"
+      }
     };
   }
 
@@ -3871,6 +4385,8 @@ html[data-manuscript] #view-reader .chapter-footer {
     const highlights = (d.highlights && typeof d.highlights === "object") ? d.highlights : {};
     const notes = (d.notes && typeof d.notes === "object") ? d.notes : {};
     const verses = Array.isArray(d.verses) ? d.verses : [];
+    const kids = Object.assign({ completedLessons: {}, lastLessonId: "c1-l33" }, d.kids || {});
+    if (!kids.completedLessons || typeof kids.completedLessons !== "object") kids.completedLessons = {};
 
     // Ensure verse categories are included in cfg.categories
     const catSet = new Set(cfg.categories);
@@ -3879,7 +4395,7 @@ html[data-manuscript] #view-reader .chapter-footer {
     }
     cfg.categories = Array.from(catSet);
 
-    return { config: cfg, prefs, reading, highlights, notes, verses };
+    return { config: cfg, prefs, reading, highlights, notes, verses, kids };
   }
 
   // --- IndexedDB helpers for offline Bible JSON storage ---
@@ -3894,6 +4410,9 @@ html[data-manuscript] #view-reader .chapter-footer {
         }
         if (!db.objectStoreNames.contains(IDB_FONTS_STORE)) {
           db.createObjectStore(IDB_FONTS_STORE, { keyPath: "key" });
+        }
+        if (!db.objectStoreNames.contains(IDB_KIDS_STORE)) {
+          db.createObjectStore(IDB_KIDS_STORE, { keyPath: "key" });
         }
       };
       req.onsuccess = () => resolve(req.result);
@@ -4005,6 +4524,48 @@ html[data-manuscript] #view-reader .chapter-footer {
       return await new Promise((resolve, reject) => {
         const tx = db.transaction(IDB_FONTS_STORE, "readwrite");
         tx.objectStore(IDB_FONTS_STORE).delete(key);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async function idbGetAllKidsAssets() {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_KIDS_STORE, "readonly");
+        const req = tx.objectStore(IDB_KIDS_STORE).getAll();
+        req.onsuccess = () => resolve(req.result || []);
+        req.onerror = () => reject(req.error);
+      });
+    } catch {
+      return [];
+    }
+  }
+
+  async function idbPutKidsAsset(record) {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_KIDS_STORE, "readwrite");
+        tx.objectStore(IDB_KIDS_STORE).put(record);
+        tx.oncomplete = () => resolve(true);
+        tx.onerror = () => reject(tx.error);
+      });
+    } catch {
+      return false;
+    }
+  }
+
+  async function idbDeleteKidsAsset(key) {
+    try {
+      const db = await openDB();
+      return await new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_KIDS_STORE, "readwrite");
+        tx.objectStore(IDB_KIDS_STORE).delete(key);
         tx.oncomplete = () => resolve(true);
         tx.onerror = () => reject(tx.error);
       });
@@ -4509,6 +5070,18 @@ html[data-manuscript] #view-reader .chapter-footer {
     async deleteCustomFont(key) {
       await idbDeleteFont(key);
     }
+
+    async getAllKidsAssets() {
+      return await idbGetAllKidsAssets();
+    }
+
+    async saveKidsAsset(record) {
+      return await idbPutKidsAsset(record);
+    }
+
+    async deleteKidsAsset(key) {
+      return await idbDeleteKidsAsset(key);
+    }
   }
 
   // --- Scriptable Native Bridge Adapter ---
@@ -4616,6 +5189,9 @@ html[data-manuscript] #view-reader .chapter-footer {
     }
 
     async loadCustomFonts() { return []; }
+    async getAllKidsAssets() { return []; }
+    async saveKidsAsset() { return false; }
+    async deleteKidsAsset() { return false; }
   }
 
   function createBackend() {
@@ -5591,6 +6167,281 @@ html[data-manuscript] #view-reader .chapter-footer {
 </script>
 <script>
 /* ============================================================================
+ * ReadBible Kids Mode — 3-Layer Modular Storybook Viewer & Image Asset Manager
+ * Strictly follows Kids/docs/readbible-kids.md:
+ *   - 0 bytes downloaded in Adult Mode (100% lazy-loaded on demand)
+ *   - Single 1:1 masters -> responsive iPhone Portrait (3:4) & iPad Landscape (16:9)
+ *   - Browser Canvas 512px WebP + automatic white-bg cutout for Kids Image Manager
+ * ============================================================================ */
+
+(function (global) {
+  "use strict";
+
+  const KIDS_CARD_SIZE = 512;
+
+  const kidsState = {
+    loaded: false,
+    loading: false,
+    curriculum: null,
+    registry: null,
+    customAssets: new Map(), // key: "bg:bg_field" -> { key, layer, id, label, dataUrl, bytes, mime, custom: true }
+    activeLessonId: "c1-l33",
+    managerTab: "bg",        // "bg" | "char" | "prop"
+    previewRatio: "portrait", // "portrait" | "landscape"
+    sandbox: { bg: "bg_field", char: "char_david_shepherd", prop: "prop_five_stones" }
+  };
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function formatKB(bytes) {
+    const n = Number(bytes || 0);
+    if (!n) return "0 KB";
+    if (n < 1024) return `${n} B`;
+    return `${(n / 1024).toFixed(1)} KB`;
+  }
+
+  function sanitizeSlug(raw, layer) {
+    const clean = String(raw || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\.(jpg|jpeg|png|webp|svg)$/i, "")
+      .replace(/[^a-z0-9_]+/g, "_")
+      .replace(/^_+|_+$/g, "");
+    if (!clean) return `${layer}_custom_${Date.now().toString(36)}`;
+    const prefix = `${layer}_`;
+    return clean.startsWith(prefix) ? clean : `${prefix}${clean}`;
+  }
+
+  async function ensureLoaded(backend) {
+    if (kidsState.loaded) return kidsState;
+    if (kidsState.loading) return kidsState;
+    kidsState.loading = true;
+    try {
+      const [curRes, regRes] = await Promise.all([
+        fetch("./Kids/data/curriculum.json"),
+        fetch("./Kids/data/asset-registry.json")
+      ]);
+      kidsState.curriculum = curRes.ok ? await curRes.json() : { courses: [], lessons: [] };
+      kidsState.registry = regRes.ok
+        ? await regRes.json()
+        : { fallbacks: { bg: "bg_field", char: "char_common_child", prop: "prop_lamb" }, bg: [], char: [], prop: [] };
+
+      if (backend && backend.getAllKidsAssets) {
+        const rows = await backend.getAllKidsAssets();
+        kidsState.customAssets.clear();
+        for (const r of rows) {
+          kidsState.customAssets.set(r.key, r);
+        }
+      }
+      kidsState.loaded = true;
+    } finally {
+      kidsState.loading = false;
+    }
+    return kidsState;
+  }
+
+  function getMergedAssets(layer) {
+    const builtIn = (kidsState.registry && Array.isArray(kidsState.registry[layer]))
+      ? kidsState.registry[layer].map((x) => ({
+          key: `${layer}:${x.id}`,
+          layer,
+          id: x.id,
+          label: x.label || x.id,
+          url: `./${x.path}`,
+          bytes: x.bytes || 0,
+          custom: false
+        }))
+      : [];
+
+    const byId = new Map(builtIn.map((x) => [x.id, x]));
+    for (const custom of kidsState.customAssets.values()) {
+      if (custom.layer !== layer) continue;
+      byId.set(custom.id, {
+        key: custom.key,
+        layer,
+        id: custom.id,
+        label: custom.label || custom.id,
+        url: custom.dataUrl,
+        bytes: custom.bytes || 0,
+        mime: custom.mime || "image/webp",
+        custom: true
+      });
+    }
+    return Array.from(byId.values());
+  }
+
+  function resolveAsset(layer, requestedId, fallbackId) {
+    const list = getMergedAssets(layer);
+    const exact = list.find((a) => a.id === requestedId);
+    if (exact) return { asset: exact, usedFallback: false };
+    const fbId = fallbackId || (kidsState.registry && kidsState.registry.fallbacks && kidsState.registry.fallbacks[layer]);
+    const fb = list.find((a) => a.id === fbId) || list[0] || null;
+    return { asset: fb, usedFallback: true };
+  }
+
+  // Browser-side Canvas converter: 512px WebP + optional pure-white flood-fill cutout for characters
+  async function processUploadedKidsFile(file, layer, options = {}) {
+    const isSvg = /\.svg$/i.test(file.name) || file.type === "image/svg+xml";
+    if (layer === "prop" && isSvg) {
+      const svgText = await file.text();
+      const bytes = new Blob([svgText], { type: "image/svg+xml" }).size;
+      const dataUrl = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svgText);
+      return { dataUrl, bytes, mime: "image/svg+xml", ext: "svg" };
+    }
+
+    const bitmapUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise((resolve, reject) => {
+        const el = new Image();
+        el.onload = () => resolve(el);
+        el.onerror = () => reject(new Error("이미지를 읽을 수 없습니다"));
+        el.src = bitmapUrl;
+      });
+
+      const canvas = document.createElement("canvas");
+      canvas.width = KIDS_CARD_SIZE;
+      canvas.height = KIDS_CARD_SIZE;
+      const ctx = canvas.getContext("2d");
+
+      // Center-crop to 1:1 square if input isn't square
+      const srcMin = Math.min(img.naturalWidth, img.naturalHeight);
+      const sx = Math.floor((img.naturalWidth - srcMin) / 2);
+      const sy = Math.floor((img.naturalHeight - srcMin) / 2);
+      ctx.drawImage(img, sx, sy, srcMin, srcMin, 0, 0, KIDS_CARD_SIZE, KIDS_CARD_SIZE);
+
+      // Optional automatic white background removal (flood-fill from borders) for character cutouts
+      if (layer === "char" && options.removeWhiteBg !== false) {
+        const imgData = ctx.getImageData(0, 0, KIDS_CARD_SIZE, KIDS_CARD_SIZE);
+        const data = imgData.data;
+        const w = KIDS_CARD_SIZE;
+        const h = KIDS_CARD_SIZE;
+
+        // Skip if image already has transparent pixels
+        let hasAlpha = false;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i] < 250) { hasAlpha = true; break; }
+        }
+        if (!hasAlpha) {
+          const vis = new Uint8Array(w * h);
+          const qx = new Int16Array(w * h);
+          const qy = new Int16Array(w * h);
+          let head = 0;
+          let tail = 0;
+          const push = (x, y) => {
+            const idx = y * w + x;
+            if (vis[idx]) return;
+            vis[idx] = 1;
+            qx[tail] = x;
+            qy[tail] = y;
+            tail++;
+          };
+          for (let x = 0; x < w; x++) { push(x, 0); push(x, h - 1); }
+          for (let y = 0; y < h; y++) { push(0, y); push(w - 1, y); }
+
+          while (head < tail) {
+            const x = qx[head];
+            const y = qy[head];
+            head++;
+            const o = (y * w + x) * 4;
+            const r = data[o], g = data[o + 1], b = data[o + 2];
+            const spread = Math.max(r, g, b) - Math.min(r, g, b);
+            if (r >= 236 && g >= 236 && b >= 236 && spread <= 18) {
+              data[o + 3] = 0;
+              if (x + 1 < w) push(x + 1, y);
+              if (x - 1 >= 0) push(x - 1, y);
+              if (y + 1 < h) push(x, y + 1);
+              if (y - 1 >= 0) push(x, y - 1);
+            }
+          }
+          // Soft 1px feathering along transparent boundary
+          for (let y = 1; y < h - 1; y++) {
+            for (let x = 1; x < w - 1; x++) {
+              const o = (y * w + x) * 4;
+              if (data[o + 3] > 0 && data[o] >= 215 && data[o + 1] >= 215 && data[o + 2] >= 215) {
+                const touchesZero =
+                  data[((y) * w + (x + 1)) * 4 + 3] === 0 ||
+                  data[((y) * w + (x - 1)) * 4 + 3] === 0 ||
+                  data[((y + 1) * w + x) * 4 + 3] === 0 ||
+                  data[((y - 1) * w + x) * 4 + 3] === 0;
+                if (touchesZero) {
+                  const lum = (data[o] + data[o + 1] + data[o + 2]) / 3;
+                  data[o + 3] = Math.max(0, Math.min(255, Math.round((250 - lum) * 6)));
+                }
+              }
+            }
+          }
+          ctx.putImageData(imgData, 0, 0);
+        }
+      }
+
+      let mime = "image/webp";
+      let ext = "webp";
+      let blob = await new Promise((res) => canvas.toBlob(res, "image/webp", layer === "char" ? 0.84 : 0.80));
+      if (!blob || blob.type !== "image/webp") {
+        mime = "image/png";
+        ext = "png";
+        blob = await new Promise((res) => canvas.toBlob(res, "image/png"));
+      }
+      const dataUrl = await new Promise((res) => {
+        const reader = new FileReader();
+        reader.onload = () => res(reader.result);
+        reader.readAsDataURL(blob);
+      });
+      return { dataUrl, bytes: blob.size, mime, ext };
+    } finally {
+      URL.revokeObjectURL(bitmapUrl);
+    }
+  }
+
+  function speakKorean(text) {
+    if (!("speechSynthesis" in global)) return false;
+    global.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(String(text || ""));
+    utter.lang = "ko-KR";
+    utter.rate = 0.88;
+    utter.pitch = 1.05;
+    global.speechSynthesis.speak(utter);
+    return true;
+  }
+
+  function stopSpeaking() {
+    if ("speechSynthesis" in global) global.speechSynthesis.cancel();
+  }
+
+  function renderStageMarkup(bgRes, charRes, propRes, propAnchor) {
+    const anchorCls = propAnchor === "top-right" ? "is-top-right" : "is-bottom-right";
+    return `
+      <div class="kids-stage">
+        ${bgRes && bgRes.asset ? `<img class="kids-layer-bg" src="${esc(bgRes.asset.url)}" alt="${esc(bgRes.asset.label)}" loading="lazy" />` : ""}
+        ${charRes && charRes.asset ? `<img class="kids-layer-char" src="${esc(charRes.asset.url)}" alt="${esc(charRes.asset.label)}" loading="lazy" />` : ""}
+        ${propRes && propRes.asset ? `<img class="kids-layer-prop ${anchorCls}" src="${esc(propRes.asset.url)}" alt="${esc(propRes.asset.label)}" loading="lazy" />` : ""}
+      </div>
+    `;
+  }
+
+  global.ReadBibleKids = {
+    state: kidsState,
+    ensureLoaded,
+    getMergedAssets,
+    resolveAsset,
+    sanitizeSlug,
+    formatKB,
+    processUploadedKidsFile,
+    speakKorean,
+    stopSpeaking,
+    renderStageMarkup
+  };
+})(window);
+
+</script>
+<script>
+/* ============================================================================
  * ReadBible — Main Application Controller
  * Reader (Dual-Translation Stacked/Side-by-Side) · Reading Plan · Search
  * Highlights · Meditation Notes · My Verses · iOS Widget Config & Offline Sync
@@ -6088,11 +6939,13 @@ html[data-manuscript] #view-reader .chapter-footer {
     state.activeNav = nav;
     clearSelection();
     $("focusDrawer").classList.add("hidden");
+    if (window.ReadBibleKids) ReadBibleKids.stopSpeaking();
+    document.documentElement.setAttribute("data-kids-mode", nav === "kids" ? "on" : "off");
     syncManuscriptEasterEgg();
     document.querySelectorAll(".nav-item").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.nav === nav);
     });
-    ["reader", "plan", "search", "notes", "widget"].forEach((id) => {
+    ["reader", "plan", "search", "notes", "widget", "kids"].forEach((id) => {
       $(`view-${id}`).classList.toggle("hidden", id !== nav);
     });
 
@@ -6104,6 +6957,7 @@ html[data-manuscript] #view-reader .chapter-footer {
     if (nav === "notes") renderNotes();
     if (nav === "widget") renderWidgetTab();
     if (nav === "search") updateSearchScopeLabels();
+    if (nav === "kids") renderKidsMode();
     const progBar = $("readingProgressBar");
     if (progBar && !isReader) progBar.style.width = "0%";
     window.scrollTo({ top: 0, behavior: "instant" });
@@ -7323,6 +8177,7 @@ html[data-manuscript] #view-reader .chapter-footer {
   <script src="./js/storage.js"></script>
   <script src="./js/cloud-sync.js"></script>
   <script src="./js/study-tools.js"></script>
+  <script src="./js/kids-mode.js"></script>
   <script src="./js/app.js"></script>");
       html = html.replace(new RegExp(`(${escapedKw})`, "gi"), '<mark class="kw">$1</mark>');
     }
@@ -7646,6 +8501,186 @@ html[data-manuscript] #view-reader .chapter-footer {
     renderCloudSyncUI();
   }
 
+  // --- TAB 6: Kids Mode (하나바이블 3레이어 시범) & Image Asset Manager ---
+  async function renderKidsMode() {
+    if (!window.ReadBibleKids) return;
+    await ReadBibleKids.ensureLoaded(backend);
+    const kState = ReadBibleKids.state;
+    const curriculum = kState.curriculum || { courses: [], lessons: [] };
+    const lessons = curriculum.lessons || [];
+    const kidsData = state.userData.kids || { completedLessons: {}, lastLessonId: "c1-l33" };
+    state.userData.kids = kidsData;
+
+    if (!lessons.some((l) => l.id === kState.activeLessonId)) {
+      kState.activeLessonId = kidsData.lastLessonId && lessons.some((l) => l.id === kidsData.lastLessonId)
+        ? kidsData.lastLessonId
+        : (lessons[0] ? lessons[0].id : "");
+    }
+
+    const starCount = Object.keys(kidsData.completedLessons || {}).length;
+    $("kidsStarBadge").textContent = `⭐ ${starCount}`;
+
+    $("kidsCourseChips").innerHTML = (curriculum.courses || []).map((co) => `
+      <button class="kids-course-pill ${co.active ? "active" : "planned"}" type="button" data-kids-course="${co.id}">
+        ${esc(co.name)}${co.active ? "" : " (예정)"}
+      </button>
+    `).join("");
+
+    $("kidsLessonChips").innerHTML = lessons.map((l) => {
+      const done = !!kidsData.completedLessons[l.id];
+      const active = l.id === kState.activeLessonId;
+      return `
+        <button class="kids-lesson-pill ${active ? "active" : ""}" type="button" data-kids-lesson="${esc(l.id)}">
+          <span>${done ? "⭐" : `${l.lessonNo}과`}</span>
+          <span>${esc(l.title)}</span>
+        </button>
+      `;
+    }).join("");
+
+    const lesson = lessons.find((l) => l.id === kState.activeLessonId) || lessons[0];
+    if (!lesson) {
+      $("kidsStoryCard").innerHTML = '<div class="empty" style="padding:24px;">등록된 어린이 공과가 없습니다.</div>';
+      $("kidsLayerMeta").innerHTML = "";
+      return;
+    }
+
+    const layers = lesson.layers || {};
+    const bgRes = ReadBibleKids.resolveAsset("bg", layers.bg);
+    const charRes = ReadBibleKids.resolveAsset("char", layers.char, layers.fallbackChar);
+    const propRes = ReadBibleKids.resolveAsset("prop", layers.prop);
+    const isDone = !!kidsData.completedLessons[lesson.id];
+
+    // Fetch real verse snippet from user's active Bible translation
+    let verseSnippet = "";
+    let versionName = "";
+    try {
+      const cfg = state.userData.config;
+      if (state.bibles.length && cfg.activeBibleKey) {
+        const chData = await backend.getChapter(lesson.b, lesson.c, {
+          activeBibleKey: cfg.activeBibleKey,
+          compareBibleKey: "",
+          compareEnabled: false
+        });
+        if (chData && Array.isArray(chData.verses)) {
+          versionName = chData.primaryShort || chData.primaryLabel || "";
+          const matched = chData.verses.filter((r) => r.vEnd >= lesson.vStart && r.vStart <= lesson.vEnd);
+          verseSnippet = matched.map((r) => `${r.v}. ${r.primaryText}`).join(" ");
+        }
+      }
+    } catch {}
+
+    const stageHtml = ReadBibleKids.renderStageMarkup(bgRes, charRes, propRes, layers.propAnchor);
+    $("kidsStoryCard").innerHTML = `
+      ${stageHtml}
+      <div class="kids-verse-panel">
+        <div class="kids-unit-tag">${esc(lesson.unit)} · ${lesson.lessonNo}과</div>
+        <h2 class="kids-lesson-title">${esc(lesson.title)}</h2>
+        <p class="kids-lesson-summary">${esc(lesson.summary)}</p>
+        <div class="kids-bible-box">
+          <div class="kids-bible-ref">${esc(lesson.ref)}${versionName ? ` · ${esc(versionName)}` : ""}</div>
+          <div class="kids-bible-text">${esc(verseSnippet || lesson.subtitle)}</div>
+        </div>
+        <div class="kids-actions-row">
+          <button class="btn btn-sm" type="button" data-kids-speak="1" style="background:#f3e4cc;color:#5e4029;">말씀 듣기 🔊</button>
+          <button class="btn btn-sm kids-btn-star ${isDone ? "done" : ""}" type="button" data-kids-complete="${esc(lesson.id)}">
+            ${isDone ? "⭐ 칭찬 별 완료됨" : "⭐ 칭찬 별 받기"}
+          </button>
+          <button class="btn btn-sm" type="button" data-kids-open-bible="1" style="background:var(--bg);">성경 전체 장 열기 →</button>
+        </div>
+      </div>
+    `;
+
+    const totalKb = ReadBibleKids.formatKB(
+      (bgRes.asset ? bgRes.asset.bytes : 0) +
+      (charRes.asset ? charRes.asset.bytes : 0) +
+      (propRes.asset ? propRes.asset.bytes : 0)
+    );
+    $("kidsLayerMeta").innerHTML =
+      `3레이어 조합: <code>${esc(bgRes.asset ? bgRes.asset.id : "-")}</code> + ` +
+      `<code>${esc(charRes.asset ? charRes.asset.id : "-")}</code>` +
+      `${charRes.usedFallback ? ` (요청 <code>${esc(layers.char)}</code> 미제작 → 공용 폴백)` : ""} + ` +
+      `<code>${esc(propRes.asset ? propRes.asset.id : "-")}</code> · 합계 <b>${esc(totalKb)}</b>`;
+  }
+
+  async function openKidsAssetManager() {
+    if (!window.ReadBibleKids) return;
+    await ReadBibleKids.ensureLoaded(backend);
+    renderKidsAssetManager();
+    $("kidsAssetSheet").classList.remove("hidden");
+  }
+
+  function closeKidsAssetManager() {
+    $("kidsAssetSheet").classList.add("hidden");
+  }
+
+  function renderKidsSandbox() {
+    if (!window.ReadBibleKids) return;
+    const kState = ReadBibleKids.state;
+    const bgs = ReadBibleKids.getMergedAssets("bg");
+    const chars = ReadBibleKids.getMergedAssets("char");
+    const props = ReadBibleKids.getMergedAssets("prop");
+
+    if (!bgs.some((x) => x.id === kState.sandbox.bg) && bgs[0]) kState.sandbox.bg = bgs[0].id;
+    if (!chars.some((x) => x.id === kState.sandbox.char) && chars[0]) kState.sandbox.char = chars[0].id;
+    if (!props.some((x) => x.id === kState.sandbox.prop) && props[0]) kState.sandbox.prop = props[0].id;
+
+    $("kidsSandboxBg").innerHTML = bgs.map((x) => `<option value="${esc(x.id)}">배경: ${esc(x.label)}</option>`).join("");
+    $("kidsSandboxChar").innerHTML = chars.map((x) => `<option value="${esc(x.id)}">인물: ${esc(x.label)}</option>`).join("");
+    $("kidsSandboxProp").innerHTML = props.map((x) => `<option value="${esc(x.id)}">소품: ${esc(x.label)}</option>`).join("");
+    $("kidsSandboxBg").value = kState.sandbox.bg;
+    $("kidsSandboxChar").value = kState.sandbox.char;
+    $("kidsSandboxProp").value = kState.sandbox.prop;
+
+    const bgRes = ReadBibleKids.resolveAsset("bg", kState.sandbox.bg);
+    const charRes = ReadBibleKids.resolveAsset("char", kState.sandbox.char);
+    const propRes = ReadBibleKids.resolveAsset("prop", kState.sandbox.prop);
+    const anchor = kState.sandbox.prop === "prop_rainbow" ? "top-right" : "bottom-right";
+
+    const wrap = $("kidsSandboxStageWrap");
+    wrap.className = `kids-sandbox-stage-wrap ${kState.previewRatio}`;
+    wrap.innerHTML = ReadBibleKids.renderStageMarkup(bgRes, charRes, propRes, anchor);
+    document.querySelectorAll("#kidsSandboxRatioSeg button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.ratio === kState.previewRatio);
+    });
+  }
+
+  function renderKidsAssetManager() {
+    if (!window.ReadBibleKids) return;
+    const kState = ReadBibleKids.state;
+    const bgs = ReadBibleKids.getMergedAssets("bg");
+    const chars = ReadBibleKids.getMergedAssets("char");
+    const props = ReadBibleKids.getMergedAssets("prop");
+    const totalBytes = [...bgs, ...chars, ...props].reduce((s, x) => s + (x.bytes || 0), 0);
+
+    $("kidsMgrSummary").innerHTML =
+      `배경 <b>${bgs.length}</b> · 인물 <b>${chars.length}</b> · 소품 <b>${props.length}</b> (전체 합계 <b>${esc(ReadBibleKids.formatKB(totalBytes))}</b>)<br/>` +
+      `<span style="font-size:12px;color:var(--ink-muted);">브라우저에서 올린 이미지는 512px WebP로 자동 변환·저장되며, <code>Kids/assets/</code>용 파일로도 바로 내려받을 수 있습니다.</span>`;
+
+    document.querySelectorAll("#kidsMgrTabs button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.kmgrTab === kState.managerTab);
+    });
+    $("kidsUploadLayer").value = kState.managerTab;
+    $("kidsCutoutOptWrap").classList.toggle("hidden", kState.managerTab !== "char");
+
+    const list = ReadBibleKids.getMergedAssets(kState.managerTab);
+    $("kidsMgrGrid").innerHTML = list.map((a) => `
+      <div class="kids-asset-tile">
+        <div class="kids-asset-thumb ${a.layer === "bg" ? "is-bg" : ""}">
+          <img src="${esc(a.url)}" alt="${esc(a.label)}" />
+        </div>
+        <div class="kids-asset-name">${esc(a.label)}${a.custom ? " *" : ""}</div>
+        <div class="kids-asset-sub">${esc(a.id)} · ${esc(ReadBibleKids.formatKB(a.bytes))}</div>
+        <div class="kids-asset-btns">
+          <button class="kids-asset-mini-btn" type="button" data-kmgr-use="${esc(a.id)}" data-kmgr-layer="${esc(a.layer)}">미리보기</button>
+          ${a.custom ? `<button class="kids-asset-mini-btn" type="button" data-kmgr-dl="${esc(a.key)}">파일저장</button>` : ""}
+          ${a.custom ? `<button class="kids-asset-mini-btn danger" type="button" data-kmgr-del="${esc(a.key)}">삭제</button>` : ""}
+        </div>
+      </div>
+    `).join("") || '<div class="empty" style="grid-column:1/-1;padding:12px 0;">이 레이어에 등록된 에셋이 없습니다.</div>';
+
+    renderKidsSandbox();
+  }
+
   // --- Event Wiring ---
   function bindEvents() {
     // Bottom nav
@@ -7657,6 +8692,179 @@ html[data-manuscript] #view-reader .chapter-footer {
     $("wordmarkHomeBtn").addEventListener("click", openPickerSheet);
     $("wordmarkOtherBtn").addEventListener("click", () => switchNav("reader"));
     $("bookPickerBtn").addEventListener("click", openPickerSheet);
+    $("kidsModeBtn").addEventListener("click", () => switchNav("kids"));
+    $("kidsExitBtn").addEventListener("click", () => switchNav("reader"));
+    $("kidsOpenManagerBtn").addEventListener("click", openKidsAssetManager);
+    $("adminOpenKidsManagerBtn").addEventListener("click", openKidsAssetManager);
+    $("adminOpenKidsViewBtn").addEventListener("click", () => switchNav("kids"));
+
+    // Kids Mode view events
+    $("kidsCourseChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-kids-course]");
+      if (!btn) return;
+      if (Number(btn.dataset.kidsCourse) !== 1) {
+        showToast("2~6과정은 1과정 시범 운영 후 순차 확장 예정입니다");
+      }
+    });
+    $("kidsLessonChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-kids-lesson]");
+      if (!btn || !window.ReadBibleKids) return;
+      ReadBibleKids.stopSpeaking();
+      ReadBibleKids.state.activeLessonId = btn.dataset.kidsLesson;
+      state.userData.kids = state.userData.kids || { completedLessons: {}, lastLessonId: "" };
+      state.userData.kids.lastLessonId = btn.dataset.kidsLesson;
+      saveState();
+      renderKidsMode();
+    });
+    $("kidsStoryCard").addEventListener("click", (e) => {
+      if (!window.ReadBibleKids) return;
+      const kState = ReadBibleKids.state;
+      const lesson = ((kState.curriculum && kState.curriculum.lessons) || []).find((l) => l.id === kState.activeLessonId);
+      if (!lesson) return;
+
+      if (e.target.closest("[data-kids-speak]")) {
+        const bibleTxt = $("kidsStoryCard").querySelector(".kids-bible-text")?.textContent || "";
+        const ok = ReadBibleKids.speakKorean(`${lesson.title}. ${lesson.summary} ${lesson.ref}. ${bibleTxt}`);
+        showToast(ok ? "말씀을 읽어드리고 있어요 🔊" : "이 기기에서는 음성 낭독을 지원하지 않습니다");
+        return;
+      }
+      const comp = e.target.closest("[data-kids-complete]");
+      if (comp) {
+        const id = comp.dataset.kidsComplete;
+        state.userData.kids = state.userData.kids || { completedLessons: {}, lastLessonId: id };
+        if (state.userData.kids.completedLessons[id]) {
+          delete state.userData.kids.completedLessons[id];
+          saveState("칭찬 별을 취소했어요");
+        } else {
+          state.userData.kids.completedLessons[id] = BibleEngine.formatLocalDate(new Date());
+          saveState("⭐ 칭찬 별을 받았어요!");
+        }
+        renderKidsMode();
+        return;
+      }
+      if (e.target.closest("[data-kids-open-bible]")) {
+        switchNav("reader");
+        loadChapter(lesson.b, lesson.c, lesson.vStart);
+      }
+    });
+
+    // Kids Image Asset Manager events
+    $("kidsAssetCloseBtn").addEventListener("click", closeKidsAssetManager);
+    $("kidsAssetSheet").addEventListener("click", (e) => {
+      if (e.target.id === "kidsAssetSheet") closeKidsAssetManager();
+    });
+    $("kidsMgrTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-kmgr-tab]");
+      if (!btn || !window.ReadBibleKids) return;
+      ReadBibleKids.state.managerTab = btn.dataset.kmgrTab;
+      renderKidsAssetManager();
+    });
+    $("kidsUploadLayer").addEventListener("change", () => {
+      const layer = $("kidsUploadLayer").value;
+      $("kidsCutoutOptWrap").classList.toggle("hidden", layer !== "char");
+      if (window.ReadBibleKids) {
+        ReadBibleKids.state.managerTab = layer;
+        renderKidsAssetManager();
+      }
+    });
+    $("kidsUploadFileInput").addEventListener("change", () => {
+      const f = $("kidsUploadFileInput").files && $("kidsUploadFileInput").files[0];
+      $("kidsUploadFileName").textContent = f ? f.name : "이미지 선택 (.jpg/.png/.svg)";
+      if (f && !$("kidsUploadSlug").value.trim() && window.ReadBibleKids) {
+        $("kidsUploadSlug").value = ReadBibleKids.sanitizeSlug(f.name, $("kidsUploadLayer").value);
+      }
+    });
+    $("kidsAssetUploadForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!window.ReadBibleKids) return;
+      const f = $("kidsUploadFileInput").files && $("kidsUploadFileInput").files[0];
+      if (!f) { showToast("이미지 파일을 먼저 선택해 주세요"); return; }
+      const layer = $("kidsUploadLayer").value;
+      const id = ReadBibleKids.sanitizeSlug($("kidsUploadSlug").value || f.name, layer);
+      const label = $("kidsUploadLabel").value.trim() || id;
+      const removeWhiteBg = $("kidsCutoutCheck").checked;
+      const btn = $("kidsUploadSubmitBtn");
+      btn.disabled = true;
+      btn.textContent = "512px WebP 변환 중...";
+      try {
+        const res = await ReadBibleKids.processUploadedKidsFile(f, layer, { removeWhiteBg });
+        const key = `${layer}:${id}`;
+        const record = {
+          key,
+          layer,
+          id,
+          label,
+          dataUrl: res.dataUrl,
+          bytes: res.bytes,
+          mime: res.mime,
+          ext: res.ext,
+          custom: true,
+          updatedAt: new Date().toISOString()
+        };
+        await backend.saveKidsAsset(record);
+        ReadBibleKids.state.customAssets.set(key, record);
+        ReadBibleKids.state.sandbox[layer] = id;
+        $("kidsUploadSlug").value = "";
+        $("kidsUploadLabel").value = "";
+        $("kidsUploadFileInput").value = "";
+        $("kidsUploadFileName").textContent = "이미지 선택 (.jpg/.png/.svg)";
+        renderKidsAssetManager();
+        if (state.activeNav === "kids") renderKidsMode();
+        showToast(`${id}.${res.ext} (${ReadBibleKids.formatKB(res.bytes)}) 저장 완료!`);
+      } catch (err) {
+        showToast(err.message || "이미지 변환 실패");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "변환 후 즉시 적용";
+      }
+    });
+    $("kidsMgrGrid").addEventListener("click", async (e) => {
+      if (!window.ReadBibleKids) return;
+      const useBtn = e.target.closest("[data-kmgr-use]");
+      if (useBtn) {
+        ReadBibleKids.state.sandbox[useBtn.dataset.kmgrLayer] = useBtn.dataset.kmgrUse;
+        renderKidsSandbox();
+        return;
+      }
+      const dlBtn = e.target.closest("[data-kmgr-dl]");
+      if (dlBtn) {
+        const rec = ReadBibleKids.state.customAssets.get(dlBtn.dataset.kmgrDl);
+        if (rec) {
+          const a = document.createElement("a");
+          a.href = rec.dataUrl;
+          a.download = `${rec.id}.${rec.ext || "webp"}`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          showToast(`Kids/assets/${rec.layer}/${rec.id}.${rec.ext || "webp"} 다운로드됨`);
+        }
+        return;
+      }
+      const delBtn = e.target.closest("[data-kmgr-del]");
+      if (delBtn) {
+        const key = delBtn.dataset.kmgrDel;
+        await backend.deleteKidsAsset(key);
+        ReadBibleKids.state.customAssets.delete(key);
+        renderKidsAssetManager();
+        if (state.activeNav === "kids") renderKidsMode();
+        showToast("커스텀 이미지가 삭제되었습니다");
+      }
+    });
+    $("kidsSandboxRatioSeg").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-ratio]");
+      if (!btn || !window.ReadBibleKids) return;
+      ReadBibleKids.state.previewRatio = btn.dataset.ratio;
+      renderKidsSandbox();
+    });
+    ["kidsSandboxBg", "kidsSandboxChar", "kidsSandboxProp"].forEach((selId) => {
+      $(selId).addEventListener("change", () => {
+        if (!window.ReadBibleKids) return;
+        ReadBibleKids.state.sandbox.bg = $("kidsSandboxBg").value;
+        ReadBibleKids.state.sandbox.char = $("kidsSandboxChar").value;
+        ReadBibleKids.state.sandbox.prop = $("kidsSandboxProp").value;
+        renderKidsSandbox();
+      });
+    });
 
     // Main / Compare version strip & dedicated version sheet
     $("mainVerBtn").addEventListener("click", openVersionSheet);
@@ -9039,7 +10247,11 @@ html[data-manuscript] #view-reader .chapter-footer {
           ReadBibleCloud.ensureAutoConnected();
         }
         const readMatch = hash.match(/^#read\/(\d+)\/(\d+)(?:\/(\d+))?/);
-        if (readMatch) {
+        if (/^#kids\/?$/i.test(hash)) {
+          const cur = state.userData.reading.current || { b: 0, c: 1 };
+          await loadChapter(cur.b, cur.c);
+          switchNav("kids");
+        } else if (readMatch) {
           await loadChapter(Number(readMatch[1]), Number(readMatch[2]), readMatch[3] ? Number(readMatch[3]) : null);
         } else {
           const cur = state.userData.reading.current || { b: 0, c: 1 };

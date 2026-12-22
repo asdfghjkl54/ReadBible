@@ -2499,6 +2499,418 @@ html[data-manuscript] #view-reader .chapter-footer {
 .theme-opt[data-set-msbg="greek"]  { background: #ebe0c6; color: #24160a; }
 .theme-opt[data-set-msbg="off"]    { background: var(--bg); color: var(--ink-muted); }
 
+/* ============================================================================
+ * ReadBible Kids Mode (하나바이블 3레이어 시범) & Asset Manager Styles
+ * Follows Kids/docs/readbible-kids.md:
+ *   - 1:1 masters -> bg(cover) + char(contain, short-side) + prop(SVG meet)
+ *   - Warm storybook paper surface, zero distortion across Portrait & Landscape
+ * ============================================================================ */
+html[data-kids-mode="on"] {
+  --bg: #f5efe4;
+  --bg-glass: rgba(245, 239, 228, 0.92);
+  --surface: #fffdf9;
+  --hairline: rgba(94, 64, 41, 0.12);
+  --hairline-strong: rgba(94, 64, 41, 0.22);
+  --ink: #2c2117;
+  --ink-heading: #3a2a1c;
+  --ink-compare: #614d3b;
+  --ink-muted: #7e6955;
+  --cta-bg: #5e4029;
+  --cta-ink: #fffaf0;
+}
+
+.kids-topbar {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 18px;
+}
+
+.kids-kicker {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8f5c2c;
+  margin-bottom: 4px;
+}
+
+.kids-headline {
+  margin: 0;
+  font-family: var(--font-ridi), var(--font-inter);
+  font-size: clamp(24px, 6vw, 32px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.kids-topbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kids-star-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  background: #fdecc8;
+  color: #7c4d14;
+  border-radius: var(--radius-badges);
+  padding: 5px 12px;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.kids-course-strip,
+.kids-lesson-strip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 4px;
+  margin-bottom: 12px;
+}
+
+.kids-course-strip::-webkit-scrollbar,
+.kids-lesson-strip::-webkit-scrollbar { display: none; }
+
+.kids-course-pill {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 6px 13px;
+  font-size: 12.5px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.kids-course-pill.active {
+  background: #5e4029;
+  color: #fffaf0;
+  font-weight: 600;
+}
+
+.kids-course-pill.planned {
+  opacity: 0.55;
+}
+
+.kids-lesson-pill {
+  border: 1px solid var(--hairline);
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 14px;
+  padding: 8px 13px;
+  font-size: 13px;
+  font-weight: 500;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.kids-lesson-pill.active {
+  background: #f5e2c2;
+  border-color: #c99253;
+  color: #3a2310;
+  font-weight: 700;
+}
+
+.kids-story-card {
+  background: var(--surface);
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow: 0 8px 28px rgba(68, 45, 22, 0.08);
+  margin-bottom: 14px;
+}
+
+/* Responsive 3-Layer Illustration Stage (clamped 3:4 on mobile, 16:9 on iPad/wide) */
+.kids-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  max-height: 460px;
+  overflow: hidden;
+  background: #e9dec8;
+}
+
+@media (min-width: 640px) {
+  .kids-stage {
+    aspect-ratio: 16 / 9;
+    max-height: 420px;
+  }
+}
+
+.kids-layer-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 55%;
+  user-select: none;
+  pointer-events: none;
+}
+
+.kids-layer-char {
+  position: absolute;
+  bottom: 5%;
+  left: 50%;
+  transform: translateX(-50%);
+  height: 76%;
+  width: auto;
+  max-width: 78%;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 12px rgba(58, 40, 20, 0.18));
+  user-select: none;
+  pointer-events: none;
+}
+
+.kids-layer-prop {
+  position: absolute;
+  width: clamp(72px, 20%, 108px);
+  height: clamp(72px, 20%, 108px);
+  object-fit: contain;
+  filter: drop-shadow(0 6px 10px rgba(58, 40, 20, 0.16));
+  user-select: none;
+  pointer-events: none;
+}
+
+.kids-layer-prop.is-bottom-right {
+  bottom: 9%;
+  right: 8%;
+}
+
+.kids-layer-prop.is-top-right {
+  top: 9%;
+  right: 9%;
+  width: clamp(86px, 24%, 126px);
+  height: clamp(86px, 24%, 126px);
+}
+
+.kids-verse-panel {
+  padding: 20px 22px 24px;
+}
+
+.kids-unit-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: #f3e4cc;
+  color: #7c4d21;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 11px;
+  border-radius: var(--radius-badges);
+  margin-bottom: 10px;
+}
+
+.kids-lesson-title {
+  margin: 0 0 6px;
+  font-family: var(--font-ridi), var(--font-inter);
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  line-height: 1.3;
+}
+
+.kids-lesson-summary {
+  margin: 0 0 14px;
+  font-size: 15.5px;
+  line-height: 1.7;
+  color: var(--ink-compare);
+  word-break: keep-all;
+}
+
+.kids-bible-box {
+  background: #f8f2e7;
+  border-radius: 16px;
+  padding: 14px 16px;
+  margin-bottom: 16px;
+}
+
+.kids-bible-ref {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #8f5c2c;
+  margin-bottom: 6px;
+}
+
+.kids-bible-text {
+  font-family: var(--font-ridi), var(--reading-font);
+  font-size: 16.5px;
+  line-height: 1.8;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+.kids-actions-row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.kids-btn-star {
+  background: #f5b942;
+  color: #2c1b06;
+  font-weight: 700;
+}
+
+.kids-btn-star.done {
+  background: #e6d7be;
+  color: #5e4029;
+}
+
+.kids-layer-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+  line-height: 1.6;
+  padding: 4px 4px 16px;
+}
+
+/* Kids Image Asset Manager Sheet */
+.kids-mgr-summary {
+  font-size: 13px;
+  color: var(--ink-compare);
+  margin-bottom: 14px;
+  line-height: 1.5;
+}
+
+.kids-mgr-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 18px;
+}
+
+.kids-asset-tile {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.kids-asset-thumb {
+  aspect-ratio: 1 / 1;
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background:
+    linear-gradient(45deg, rgba(0, 0, 0, 0.05) 25%, transparent 25%),
+    linear-gradient(-45deg, rgba(0, 0, 0, 0.05) 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, rgba(0, 0, 0, 0.05) 75%),
+    linear-gradient(-45deg, transparent 75%, rgba(0, 0, 0, 0.05) 75%);
+  background-size: 14px 14px;
+  background-position: 0 0, 0 7px, 7px -7px, -7px 0;
+  background-color: var(--surface);
+}
+
+.kids-asset-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.kids-asset-thumb.is-bg img { object-fit: cover; }
+
+.kids-asset-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-asset-sub {
+  font-size: 10.5px;
+  color: var(--ink-muted);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kids-asset-btns {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+
+.kids-asset-mini-btn {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-heading);
+  border-radius: 8px;
+  padding: 3px 7px;
+  font-size: 10.5px;
+  font-weight: 500;
+}
+
+.kids-asset-mini-btn.danger {
+  color: var(--danger);
+}
+
+.kids-mgr-upload-box {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 14px;
+  margin-bottom: 18px;
+}
+
+.kids-mgr-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kids-mgr-sandbox {
+  padding-top: 14px;
+  border-top: 1px solid var(--hairline);
+}
+
+.kids-sandbox-selects {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 10px;
+}
+
+.kids-sandbox-stage-wrap {
+  border-radius: 16px;
+  overflow: hidden;
+  margin: 0 auto;
+}
+
+.kids-sandbox-stage-wrap.portrait {
+  max-width: 280px;
+}
+
+.kids-sandbox-stage-wrap.portrait .kids-stage {
+  aspect-ratio: 3 / 4;
+}
+
+.kids-sandbox-stage-wrap.landscape {
+  max-width: 100%;
+}
+
+.kids-sandbox-stage-wrap.landscape .kids-stage {
+  aspect-ratio: 16 / 9;
+}
+
+@media (max-width: 480px) {
+  .kids-mgr-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kids-sandbox-selects { grid-template-columns: 1fr; }
+}
+
 @media (max-width: 480px) {
   .main { padding: 20px 16px 36px; }
   .card { padding: 18px; }
