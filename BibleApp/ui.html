@@ -6368,17 +6368,42 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       if (e.target.id === "adminAuthSheet") closeAdminAuthSheet();
     });
 
+    // Secret 5-tap admin trigger (invisible to shared users, works inside iOS Home Screen PWA with no URL bar)
+    let adminTapCount = 0;
+    let adminTapTimer = null;
+    function handleSecretAdminTap() {
+      if (state.env !== "pwa") return;
+      adminTapCount++;
+      clearTimeout(adminTapTimer);
+      adminTapTimer = setTimeout(() => { adminTapCount = 0; }, 2200);
+      if (adminTapCount >= 5) {
+        adminTapCount = 0;
+        if (state.isAdmin) {
+          switchNav("widget");
+          showToast("이미 관리자 모드입니다");
+        } else {
+          switchNav("widget");
+          openAdminAuthSheet();
+        }
+      }
+    }
+    const widgetHero = document.querySelector("#view-widget .page-headline");
+    if (widgetHero) widgetHero.addEventListener("click", handleSecretAdminTap);
+    $("offlineBadge").addEventListener("click", handleSecretAdminTap);
+
     $("adminAuthForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!window.ReadBibleCloud) return;
       const pass = $("adminPasscodeInput").value.trim();
       if (!pass) return;
-      $("adminAuthStatus").textContent = "인증 확인 중...";
+      $("adminAuthStatus").textContent = "서버 인증 확인 중...";
       $("adminAuthStatus").style.color = "var(--ink-muted)";
       const res = await ReadBibleCloud.loginAdmin(pass);
       if (res && res.ok) {
         state.isAdmin = true;
         closeAdminAuthSheet();
+        switchNav("widget");
+        renderWidgetTab();
         applyAdminModeUI();
         showToast("관리자 모드가 열렸습니다");
       } else {
@@ -6391,6 +6416,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       if (window.ReadBibleCloud) ReadBibleCloud.clearAdminToken();
       state.isAdmin = false;
       applyAdminModeUI();
+      if (state.activeNav === "widget") renderWidgetTab();
       showToast("관리자 로그아웃됨 (공유 모드로 전환)");
     });
 
@@ -6588,6 +6614,92 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
     bindEvents();
 
+    // Capture admin entry immediately BEFORE heavy Bible downloads
+    const initialHash = (location.hash || "").trim();
+    const initialSearch = new URLSearchParams(location.search);
+    const isAdminHash = /^#admin\/?$/i.test(initialHash) || initialSearch.has("admin");
+    const isAdminKeyHash = /^#admin-key=/i.test(initialHash);
+    let initialAdminPass = "";
+    if (isAdminKeyHash) {
+      initialAdminPass = decodeURIComponent(initialHash.replace(/^#admin-key=/i, "")).trim();
+    }
+    if ((isAdminHash || isAdminKeyHash) && !ReadBibleStorage.isScriptableEnv()) {
+      history.replaceState(null, "", location.pathname);
+    }
+
+    async function handleAdminEntryNow(hashStr) {
+      if (state.env !== "pwa" || !window.ReadBibleCloud) return;
+      const h = String(hashStr || "").trim();
+      if (/^#admin-key=/i.test(h)) {
+        const pass = decodeURIComponent(h.replace(/^#admin-key=/i, "")).trim();
+        history.replaceState(null, "", location.pathname + location.search);
+        if (pass) {
+          const res = await ReadBibleCloud.loginAdmin(pass);
+          if (res && res.ok) {
+            state.isAdmin = true;
+            switchNav("widget");
+            renderWidgetTab();
+            applyAdminModeUI();
+            showToast("관리자 모드로 접속되었습니다");
+          } else {
+            switchNav("widget");
+            openAdminAuthSheet();
+            $("adminAuthStatus").style.color = "var(--danger)";
+            $("adminAuthStatus").textContent = (res && res.error) || "관리자 인증에 실패했습니다.";
+          }
+        }
+      } else if (/^#admin\/?$/i.test(h)) {
+        history.replaceState(null, "", location.pathname + location.search);
+        if (state.isAdmin) {
+          switchNav("widget");
+          return;
+        }
+        const v = await ReadBibleCloud.verifyAdminToken();
+        if (v && v.ok && v.valid) {
+          state.isAdmin = true;
+          switchNav("widget");
+          renderWidgetTab();
+          applyAdminModeUI();
+        } else {
+          switchNav("widget");
+          openAdminAuthSheet();
+        }
+      }
+    }
+
+    // Open admin modal immediately if user navigated directly to #admin so they don't wait for Bible download
+    if (!ReadBibleStorage.isScriptableEnv() && window.ReadBibleCloud) {
+      if (isAdminKeyHash && initialAdminPass) {
+        ReadBibleCloud.loginAdmin(initialAdminPass).then((res) => {
+          if (res && res.ok) {
+            state.isAdmin = true;
+            switchNav("widget");
+            renderWidgetTab();
+            applyAdminModeUI();
+            showToast("관리자 모드로 접속되었습니다");
+          } else {
+            switchNav("widget");
+            openAdminAuthSheet();
+            $("adminAuthStatus").style.color = "var(--danger)";
+            $("adminAuthStatus").textContent = (res && res.error) || "관리자 인증에 실패했습니다.";
+          }
+        });
+      } else if (isAdminHash) {
+        switchNav("widget");
+        ReadBibleCloud.verifyAdminToken().then((v) => {
+          if (v && v.ok && v.valid) {
+            state.isAdmin = true;
+            renderWidgetTab();
+            applyAdminModeUI();
+          } else {
+            openAdminAuthSheet();
+          }
+        });
+      }
+    }
+
+    window.addEventListener("hashchange", () => handleAdminEntryNow(location.hash));
+
     try {
       const boot = await backend.init();
       state.env = boot.env;
@@ -6603,56 +6715,16 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       updateOfflineBadge();
       updateSearchScopeLabels();
 
-      // 1. Handle Admin entry (#admin-key=... / #admin) & session-only admin token in PWA mode
-      // Note: clean Share URL (without #admin in a new tab/launch) ALWAYS opens in pure Share Mode!
-      const rawHash = location.hash || "";
-      let openAdminPromptAfterBoot = false;
-      if (state.env === "pwa" && window.ReadBibleCloud) {
-        if (rawHash.startsWith("#admin-key=")) {
-          const pass = decodeURIComponent(rawHash.slice("#admin-key=".length)).trim();
-          history.replaceState(null, "", location.pathname + location.search);
-          if (pass) {
-            const res = await ReadBibleCloud.loginAdmin(pass);
-            if (res && res.ok) {
-              state.isAdmin = true;
-              showToast("관리자 모드로 접속되었습니다");
-            }
+      // Verify session-only admin token if still in same tab session
+      if (state.env === "pwa" && window.ReadBibleCloud && !state.isAdmin && !isAdminHash && !isAdminKeyHash && ReadBibleCloud.loadAdminToken()) {
+        ReadBibleCloud.verifyAdminToken().then((v) => {
+          if (v && v.ok && v.valid) {
+            state.isAdmin = true;
+            applyAdminModeUI();
+      if (state.activeNav === "widget") renderWidgetTab();
           }
-        } else if (rawHash === "#admin") {
-          history.replaceState(null, "", location.pathname + location.search);
-          const v = await ReadBibleCloud.verifyAdminToken();
-          if (v && v.ok && v.valid) state.isAdmin = true;
-          else openAdminPromptAfterBoot = true;
-        } else if (ReadBibleCloud.loadAdminToken()) {
-          // Only persists within the same tab session (sessionStorage)
-          ReadBibleCloud.verifyAdminToken().then((v) => {
-            if (v && v.ok && v.valid) {
-              state.isAdmin = true;
-              applyAdminModeUI();
-            }
-          }).catch(() => {});
-        }
+        }).catch(() => {});
       }
-
-      window.addEventListener("hashchange", async () => {
-        if (state.env !== "pwa" || !window.ReadBibleCloud) return;
-        if (location.hash === "#admin") {
-          history.replaceState(null, "", location.pathname + location.search);
-          if (state.isAdmin) {
-            switchNav("widget");
-          } else {
-            const v = await ReadBibleCloud.verifyAdminToken();
-            if (v && v.ok && v.valid) {
-              state.isAdmin = true;
-              applyAdminModeUI();
-              switchNav("widget");
-            } else {
-              switchNav("widget");
-              openAdminAuthSheet();
-            }
-          }
-        }
-      });
 
       // 2. Check URL hash Magic Sync Link (#sync=...) or deep link (#read/18/23)
       const hash = location.hash || "";
@@ -6682,10 +6754,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       }
 
       applyAdminModeUI();
-      if (openAdminPromptAfterBoot) {
-        switchNav("widget");
-        openAdminAuthSheet();
-      }
+      if (state.activeNav === "widget") renderWidgetTab();
 
       // Background offline pre-cache in PWA mode so zero mobile data is needed later
       if (state.env === "pwa") {
