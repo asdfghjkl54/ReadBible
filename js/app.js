@@ -1,0 +1,2268 @@
+/* ============================================================================
+ * ReadBible — Main Application Controller
+ * Reader (Dual-Translation Stacked/Side-by-Side) · Reading Plan · Search
+ * Highlights · Meditation Notes · My Verses · iOS Widget Config & Offline Sync
+ * ============================================================================ */
+
+(function () {
+  "use strict";
+
+  const TIME_SLOTS = [
+    { key: "morning", label: "아침 (05-11)" },
+    { key: "afternoon", label: "오후 (11-17)" },
+    { key: "evening", label: "저녁 (17-22)" },
+    { key: "night", label: "밤 (22-05)" }
+  ];
+
+  const WIDGET_MODES = [
+    { key: "all", name: "전체 순환", desc: "내 말씀 전체를 순서대로 표시" },
+    { key: "favorite", name: "즐겨찾기만", desc: "★ 표시한 핵심 구절만 표시" },
+    { key: "category", name: "특정 카테고리", desc: "선택한 상황·감정 구절만 표시" },
+    { key: "timeSlot", name: "시간대별", desc: "아침·오후·저녁·밤 맞춤 표시" },
+    { key: "reading", name: "통독 이어 읽기", desc: "현재 통독 진도와 이어 읽을 말씀 표시" }
+  ];
+
+  const INTERVALS = [
+    { min: 15, label: "15분" },
+    { min: 30, label: "30분" },
+    { min: 60, label: "1시간" },
+    { min: 180, label: "3시간" }
+  ];
+
+  const HL_LABELS = {
+    yellow: "노랑",
+    green: "초록",
+    blue: "하늘",
+    pink: "분홍",
+    purple: "보라"
+  };
+
+  const THEME_META_COLORS = {
+    paper: "#E5E7EB",
+    sepia: "#F1EDE4",
+    dark: "#111111"
+  };
+
+  const FOCUS_PRESETS = {
+    calm:   { focusSpeed: 3, focusContrast: 3, focusIntensity: 3 },
+    reboot: { focusSpeed: 5, focusContrast: 6, focusIntensity: 5 },
+    vivid:  { focusSpeed: 8, focusContrast: 9, focusIntensity: 8 }
+  };
+
+  const backend = ReadBibleStorage.createBackend();
+
+  const state = {
+    env: "pwa",
+    activeNav: "reader",
+    bibles: [],
+    books: BibleEngine.DEFAULT_BOOKS_META,
+    userData: ReadBibleStorage.createDefaultUserData(),
+    chapterData: null,
+    selectedVerses: new Set(), // Set of verseKey strings
+    planFilter: "all",
+    expandedPlanBook: null,
+    searchScope: "primary",
+    searchShowCompare: true,
+    lastSearch: { info: "", items: [], keywords: [] },
+    notesSub: "verses", // "verses" | "highlights" | "memos"
+    notesFilter: "__all__",
+    pickerTestament: "OT",
+    pickerSelectedBook: null,
+    editingNoteKey: null,
+    editingVerse: null,
+    deleteConfirmId: null,
+    customFonts: []
+  };
+
+  function $(id) { return document.getElementById(id); }
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    const el = $("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2000);
+  }
+
+  function describeLevel(val, labels) {
+    if (val <= 3) return `${val} · ${labels[0]}`;
+    if (val <= 7) return `${val} · ${labels[1]}`;
+    return `${val} · ${labels[2]}`;
+  }
+
+  function applyFocusParams() {
+    const p = state.userData.prefs;
+    const root = document.documentElement;
+    const motionOn = p.scrollMotion !== false;
+    const speed = Math.max(1, Math.min(10, Number(p.focusSpeed ?? 5)));
+    const contrast = Math.max(1, Math.min(10, Number(p.focusContrast ?? 6)));
+    const intensity = Math.max(1, Math.min(10, Number(p.focusIntensity ?? 5)));
+
+    root.setAttribute("data-scroll-motion", motionOn ? "on" : "off");
+
+    // 1. Speed -> CSS transition duration (520ms slow .. 88ms snappy)
+    const durMs = Math.round(520 - (speed - 1) * 48);
+    root.style.setProperty("--scroll-dur", `${durMs}ms`);
+    root.style.setProperty("--scroll-cmp-dur", `${durMs + 60}ms`);
+
+    // 2. Contrast -> unlit ink alpha (0.44 soft .. 0.08 stark contrast)
+    const unlitAlpha = +(0.46 - (contrast - 1) * 0.042).toFixed(3);
+    const cmpAlpha = +(unlitAlpha * 0.78).toFixed(3);
+
+    // 3. Intensity -> passed verse recession + active verse micro-shift + sapphire bar opacity
+    const passedAlpha = +(0.90 - (intensity - 1) * 0.056).toFixed(3);
+    const shiftPx = +(intensity <= 2 ? 0 : ((intensity - 2) * 0.55)).toFixed(1);
+    const barOpacity = +(intensity <= 2 ? 0 : Math.min(1, (intensity - 1) * 0.11)).toFixed(2);
+
+    const rgb = p.theme === "dark" ? "245, 245, 245" : (p.theme === "sepia" ? "20, 18, 16" : "0, 0, 0");
+    root.style.setProperty("--ink-scroll-dim", `rgba(${rgb}, ${unlitAlpha})`);
+    root.style.setProperty("--ink-scroll-compare-dim", `rgba(${rgb}, ${cmpAlpha})`);
+    root.style.setProperty("--ink-scroll-passed", `rgba(${rgb}, ${passedAlpha})`);
+    root.style.setProperty("--focus-shift-x", `${shiftPx}px`);
+    root.style.setProperty("--focus-bar-opacity", String(barOpacity));
+
+    // Sync Header button & Drawer UI
+    const focusBtn = $("focusModeBtn");
+    const focusDot = $("focusBtnDot");
+    if (focusBtn) focusBtn.classList.toggle("active", motionOn);
+    if (focusDot) focusDot.classList.toggle("hidden", !motionOn);
+
+    const sw = $("focusModeSwitch");
+    if (sw) sw.classList.toggle("on", motionOn);
+    const wrap = $("focusSlidersWrap");
+    if (wrap) wrap.classList.toggle("disabled", !motionOn);
+
+    $("focusSpeedRange").value = speed;
+    $("focusContrastRange").value = contrast;
+    $("focusIntensityRange").value = intensity;
+    $("focusSpeedVal").textContent = describeLevel(speed, ["느림", "보통", "빠름"]);
+    $("focusContrastVal").textContent = describeLevel(contrast, ["부드러움", "선명함", "강한 대비"]);
+    $("focusIntensityVal").textContent = describeLevel(intensity, ["은은함", "균형", "강렬함"]);
+
+    document.querySelectorAll("#focusPresets [data-preset]").forEach((btn) => {
+      const pr = FOCUS_PRESETS[btn.dataset.preset];
+      const match = pr && pr.focusSpeed === speed && pr.focusContrast === contrast && pr.focusIntensity === intensity;
+      btn.classList.toggle("active", !!match);
+    });
+
+    scheduleScrollReveal();
+  }
+
+  function renderCustomFontsUI() {
+    const row = $("customFontsRow");
+    const uploadWrap = $("customFontUploadWrap");
+    if (uploadWrap) uploadWrap.classList.toggle("hidden", state.env !== "pwa");
+    if (!row) return;
+    if (!state.customFonts.length) {
+      row.innerHTML = "";
+      return;
+    }
+    const curFont = state.userData.prefs.fontFamily || "sans";
+    row.innerHTML = state.customFonts.map((f) => {
+      const active = curFont === f.key;
+      return `
+        <span class="chip ${active ? "active" : ""}" style="display:inline-flex;align-items:center;gap:6px;font-family:'${esc(f.family)}',var(--font-ridi);">
+          <button type="button" data-set-custom-font="${esc(f.key)}" style="border:none;background:transparent;padding:0;color:inherit;font:inherit;">${esc(f.name)}</button>
+          <button type="button" data-del-custom-font="${esc(f.key)}" title="폰트 삭제" style="border:none;background:transparent;padding:0;color:inherit;opacity:0.65;font-size:14px;">×</button>
+        </span>
+      `;
+    }).join("");
+  }
+
+  function applyPrefs() {
+    const p = state.userData.prefs;
+    const root = document.documentElement;
+    root.setAttribute("data-theme", p.theme || "paper");
+    const fontKey = p.fontFamily || "sans";
+    const customFont = state.customFonts.find((f) => f.key === fontKey);
+    if (customFont) {
+      root.setAttribute("data-font", "custom");
+      root.style.setProperty("--reading-font", `"${customFont.family}", "RIDIBatang", ui-serif, sans-serif`);
+    } else {
+      root.style.removeProperty("--reading-font");
+      root.setAttribute("data-font", fontKey);
+    }
+    root.style.setProperty("--reading-size", `${p.fontSize || 16}px`);
+    root.style.setProperty("--reading-lh", String(p.lineHeight || 1.8));
+    const metaTheme = $("metaThemeColor");
+    if (metaTheme) metaTheme.setAttribute("content", THEME_META_COLORS[p.theme] || "#E5E7EB");
+
+    // Sync Display Sheet controls
+    document.querySelectorAll("#themeSelector [data-set-theme]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.setTheme === p.theme);
+    });
+    document.querySelectorAll("#fontSelector [data-set-font]").forEach((btn) => {
+      const isActive = btn.dataset.setFont === fontKey || (fontKey === "serif" && btn.dataset.setFont === "ridi");
+      btn.classList.toggle("btn-primary", isActive);
+      btn.style.background = isActive ? "" : "var(--bg)";
+    });
+    renderCustomFontsUI();
+    $("fontSizeVal").textContent = p.fontSize;
+    $("fontSizeRange").value = p.fontSize;
+    $("lineHeightVal").textContent = Number(p.lineHeight).toFixed(2);
+    $("lineHeightRange").value = p.lineHeight;
+    applyFocusParams();
+  }
+
+  let cloudPushTimer = null;
+  let lastCloudSyncTime = "";
+
+  function scheduleCloudPush() {
+    if (state.env !== "pwa" || !window.ReadBibleCloud) return;
+    const cfg = ReadBibleCloud.loadConfig();
+    if (!cfg) return;
+    if (!navigator.onLine) {
+      ReadBibleCloud.markDirty(true);
+      renderCloudSyncUI();
+      return;
+    }
+    clearTimeout(cloudPushTimer);
+    cloudPushTimer = setTimeout(async () => {
+      try {
+        await ReadBibleCloud.push(state.userData, cfg);
+        lastCloudSyncTime = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+        renderCloudSyncUI();
+      } catch {
+        ReadBibleCloud.markDirty(true);
+        renderCloudSyncUI();
+      }
+    }, 1100);
+  }
+
+  async function syncWithCloud(opts = {}) {
+    if (state.env !== "pwa" || !window.ReadBibleCloud) return false;
+    const cfg = opts.cfg || ReadBibleCloud.loadConfig();
+    if (!cfg) return false;
+    if (!navigator.onLine) {
+      if (!opts.silent) showToast("오프라인 상태입니다. 연결 시 자동 동기화됩니다.");
+      renderCloudSyncUI();
+      return false;
+    }
+
+    try {
+      const remote = await ReadBibleCloud.pull(cfg);
+      const localCompletedCnt = Object.keys(state.userData.reading.completed || {}).length;
+      const localNotesCnt = Object.keys(state.userData.notes || {}).length + Object.keys(state.userData.highlights || {}).length;
+      const localHasProgress = localCompletedCnt > 0 || localNotesCnt > 0 || (state.userData.verses || []).length > 3;
+
+      if (remote && remote.data && (!opts.preferLocal || !localHasProgress)) {
+        const remoteTs = Date.parse(remote.updatedAt || remote.data.updatedAt || 0) || 0;
+        const localTs = Date.parse(state.userData.updatedAt || 0) || 0;
+        if (opts.forcePull || remoteTs >= localTs || !localHasProgress) {
+          state.userData = ReadBibleStorage.normalizeUserData(remote.data);
+          state.userData.updatedAt = remote.updatedAt || new Date().toISOString();
+          await backend.saveUserData(state.userData);
+          applyPrefs();
+          renderVersionControls();
+          const cur = state.userData.reading.current || { b: 0, c: 1 };
+          await loadChapter(cur.b, cur.c);
+        } else {
+          await ReadBibleCloud.push(state.userData, cfg);
+        }
+      } else {
+        await ReadBibleCloud.push(state.userData, cfg);
+      }
+
+      ReadBibleCloud.markDirty(false);
+      lastCloudSyncTime = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit" });
+      renderCloudSyncUI();
+      if (state.activeNav === "plan") renderPlan();
+      if (state.activeNav === "notes") renderNotes();
+      if (!opts.silent) showToast("Supabase 클라우드 동기화 완료");
+      return true;
+    } catch (err) {
+      renderCloudSyncUI();
+      if (!opts.silent) showToast(err.message || "클라우드 동기화 실패");
+      return false;
+    }
+  }
+
+  function renderCloudSyncUI() {
+    const card = $("cloudSyncCard");
+    if (!card || !window.ReadBibleCloud) return;
+    if (state.env === "scriptable") {
+      $("cloudStatusText").textContent = "Scriptable (iCloud bible-cloud.json 자동 연동)";
+      $("cloudStatusDot").classList.remove("hidden");
+      return;
+    }
+
+    const cfg = ReadBibleCloud.loadConfig();
+    const defaults = ReadBibleCloud.getDefaults();
+    const isConnected = !!cfg;
+
+    if (!$("cloudUrlInput").value) $("cloudUrlInput").value = (cfg && cfg.url) || defaults.url || "";
+    if (!$("cloudKeyInput").value) $("cloudKeyInput").value = (cfg && cfg.anonKey) || defaults.anonKey || "";
+    if (cfg && !$("cloudSyncKeyInput").value) $("cloudSyncKeyInput").value = cfg.syncKey;
+
+    $("cloudStatusDot").classList.toggle("hidden", !isConnected);
+    if (!isConnected) {
+      $("cloudStatusText").textContent = "미연결 (로컬 오프라인 모드)";
+      $("cloudLastSync").textContent = "";
+    } else if (!navigator.onLine) {
+      $("cloudStatusText").textContent = "연결됨 · 오프라인 대기 중";
+      $("cloudLastSync").textContent = ReadBibleCloud.isDirty() ? "미전송 변경 있음" : "동기화됨";
+    } else {
+      $("cloudStatusText").textContent = "Supabase 연결됨 · 자동 동기화";
+      $("cloudLastSync").textContent = lastCloudSyncTime ? `최근 ${lastCloudSyncTime}` : "";
+    }
+
+    $("cloudConnectBtn").textContent = isConnected ? "설정 저장 및 동기화" : "연결 및 동기화";
+    $("cloudSyncNowBtn").classList.toggle("hidden", !isConnected);
+    $("cloudCopyLinkBtn").classList.toggle("hidden", !isConnected);
+    $("cloudExportScriptableBtn").classList.toggle("hidden", !isConnected);
+    $("cloudDisconnectBtn").classList.toggle("hidden", !isConnected);
+  }
+
+  async function saveState(toastMsg) {
+    state.userData.updatedAt = new Date().toISOString();
+    await backend.saveUserData(state.userData);
+    scheduleCloudPush();
+    if (toastMsg) showToast(toastMsg);
+  }
+
+  // --- Navigation ---
+  function switchNav(nav) {
+    state.activeNav = nav;
+    clearSelection();
+    $("focusDrawer").classList.add("hidden");
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.nav === nav);
+    });
+    ["reader", "plan", "search", "notes", "widget"].forEach((id) => {
+      $(`view-${id}`).classList.toggle("hidden", id !== nav);
+    });
+
+    const isReader = nav === "reader";
+    $("topbarReader").classList.toggle("hidden", !isReader);
+    $("topbarOther").classList.toggle("hidden", isReader);
+
+    if (nav === "plan") renderPlan();
+    if (nav === "notes") renderNotes();
+    if (nav === "widget") renderWidgetTab();
+    if (nav === "search") updateSearchScopeLabels();
+    const progBar = $("readingProgressBar");
+    if (progBar && !isReader) progBar.style.width = "0%";
+    window.scrollTo({ top: 0, behavior: "instant" });
+    if (isReader) scheduleScrollReveal();
+  }
+
+  // --- Offline Status ---
+  function updateOfflineBadge() {
+    const allReady = state.bibles.length > 0 && state.bibles.every((b) => b.offlineReady);
+    const el = $("offlineBadgeText");
+    if (state.env === "scriptable") {
+      el.textContent = "iCloud 로컬 오프라인";
+    } else if (allReady) {
+      el.textContent = "오프라인 준비 완료";
+    } else {
+      const readyCnt = state.bibles.filter((b) => b.offlineReady).length;
+      el.textContent = `오프라인 ${readyCnt}/${state.bibles.length}`;
+    }
+  }
+
+  // --- Version Selectors ---
+  function renderVersionControls() {
+    const cfg = state.userData.config;
+    const hasMulti = state.bibles.length > 1;
+    const compareOn = hasMulti && !!cfg.compareEnabled;
+
+    $("compareToggleBtn").classList.toggle("active", compareOn);
+    $("compareToggleBtn").disabled = !hasMulti;
+    $("compareBar").classList.toggle("hidden", !compareOn);
+
+    const optionsHtml = state.bibles.map((b) =>
+      `<option value="${esc(b.key)}">${esc(b.label)}</option>`
+    ).join("");
+
+    ["primaryVersionSelect", "sheetPrimaryVer"].forEach((id) => {
+      const sel = $(id);
+      sel.innerHTML = optionsHtml;
+      sel.value = cfg.activeBibleKey;
+    });
+
+    ["compareVersionSelect", "sheetCompareVer"].forEach((id) => {
+      const sel = $(id);
+      sel.innerHTML = hasMulti
+        ? optionsHtml
+        : `<option value="">비교 역본 없음 (파일 추가 가능)</option>`;
+      if (hasMulti && cfg.compareBibleKey) sel.value = cfg.compareBibleKey;
+      sel.disabled = !hasMulti;
+    });
+
+    document.querySelectorAll("#compareLayoutSeg button").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.layout === (cfg.compareLayout || "stacked"));
+    });
+  }
+
+  // --- Reader ---
+  function renderEmptyBibleOnboarding() {
+    $("chapterHeadingTitle").textContent = "성경 파일 연결";
+    $("chapterVerMeta").textContent = "최초 1회 기기에 저장하면 이후 완전 오프라인(데이터 0)으로 동작합니다.";
+    $("sideHeader").classList.add("hidden");
+    $("verseList").innerHTML = `
+      <div class="card" style="margin-top:8px;">
+        <div style="font-size:16px;font-weight:500;color:var(--ink);margin-bottom:8px;">내 성경 역본 불러오기 (복수 선택 가능)</div>
+        <p style="margin:0 0 18px;font-size:14px;color:var(--ink-compare);line-height:1.7;">
+          보유하신 <code>bible.json</code>과 <code>킹제임스흠정역.json</code>(또는 TXT·CSV)을 한 번만 선택하면 브라우저 내부(IndexedDB)에 영구 저장됩니다.<br/>
+          서버로 전송되지 않으며 비행기 모드에서도 두 역본 대조가 그대로 동작합니다.
+        </p>
+        <label class="btn btn-primary" style="cursor:pointer;">
+          성경 파일 선택하기 (2개 동시 선택 가능)
+          <input type="file" id="onboardingBibleInput" accept=".json,.txt,.csv,.tsv" multiple class="hidden" />
+        </label>
+      </div>
+    `;
+    $("prevChapterBtn").disabled = true;
+    $("nextChapterBtn").disabled = true;
+    $("toggleCompleteBtn").disabled = true;
+  }
+
+  async function importBibleFiles(fileList) {
+    const files = Array.from(fileList || []);
+    if (!files.length) return;
+    let added = 0;
+    for (const file of files) {
+      try {
+        showToast(`"${file.name}" 불러오는 중...`);
+        const text = await file.text();
+        await backend.addCustomBible(file.name, text);
+        added++;
+      } catch (err) {
+        showToast(`${file.name}: ${err.message || "해석 실패"}`);
+      }
+    }
+    if (added > 0) {
+      const boot = backend.getBootstrapState();
+      state.bibles = boot.bibles;
+      state.userData = boot.userData;
+      $("toggleCompleteBtn").disabled = false;
+      renderVersionControls();
+      updateOfflineBadge();
+      updateSearchScopeLabels();
+      const cur = state.userData.reading.current || { b: 0, c: 1 };
+      await loadChapter(cur.b, cur.c);
+      if (state.activeNav === "widget") renderWidgetTab();
+      showToast(`${added}개 역본이 기기에 오프라인 저장되었습니다`);
+    }
+  }
+
+  async function loadChapter(b, c, scrollToVerse) {
+    if (!state.bibles.length) {
+      renderEmptyBibleOnboarding();
+      return;
+    }
+    const meta = state.books[b] || BibleEngine.DEFAULT_BOOKS_META[b];
+    const safeC = Math.max(1, Math.min(c, meta.c));
+    clearSelection();
+
+    state.userData.reading.current = { b, c: safeC, v: scrollToVerse || 1 };
+    const data = await backend.getChapter(b, safeC);
+    state.chapterData = data;
+
+    // Save compact snippet for iOS Widget ("reading" mode)
+    const firstVerse = data.verses[0];
+    if (firstVerse) {
+      state.userData.reading.currentSnippet = {
+        ref: `${data.book.n} ${safeC}:${firstVerse.v}`,
+        chapterRef: `${data.book.n} ${safeC}장`,
+        text: firstVerse.primaryText,
+        compareText: firstVerse.compareText || ""
+      };
+    }
+    saveState();
+    renderChapter();
+
+    if (scrollToVerse) {
+      requestAnimationFrame(() => {
+        const target = document.querySelector(`[data-v-num="${CSS.escape(String(scrollToVerse))}"]`);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "center" });
+          target.classList.add("selected");
+          setTimeout(() => {
+            if (!state.selectedVerses.has(target.dataset.vKey)) {
+              target.classList.remove("selected");
+            }
+          }, 1400);
+        }
+      });
+    } else {
+      window.scrollTo({ top: 0, behavior: "instant" });
+    }
+  }
+
+  // --- Reboot Scroll-Driven Dynamic Ink Reveal Engine ---
+  let scrollItemsCache = [];
+  let scrollRafPending = false;
+
+  function wrapRevealWords(text, cls) {
+    const parts = String(text || "").split(/(\s+)/);
+    let out = "";
+    for (let i = 0; i < parts.length; i++) {
+      const tok = parts[i];
+      if (!tok) continue;
+      if (/^\s+$/.test(tok)) out += tok;
+      else out += `<span class="${cls}">${esc(tok)}</span>`;
+    }
+    return out;
+  }
+
+  function rebuildScrollCache() {
+    scrollItemsCache = Array.from(document.querySelectorAll("#verseList .verse-item")).map((el) => ({
+      el,
+      pWords: Array.from(el.querySelectorAll(".rw")),
+      cWords: Array.from(el.querySelectorAll(".rw-cmp"))
+    }));
+    scheduleScrollReveal();
+  }
+
+  function scheduleScrollReveal() {
+    if (scrollRafPending) return;
+    scrollRafPending = true;
+    requestAnimationFrame(() => {
+      scrollRafPending = false;
+      updateScrollReveal();
+    });
+  }
+
+  function updateScrollReveal() {
+    const progBar = $("readingProgressBar");
+    const docEl = document.documentElement;
+    const maxScroll = Math.max(1, docEl.scrollHeight - window.innerHeight);
+    const scrollY = Math.max(0, window.scrollY || window.pageYOffset || 0);
+
+    if (progBar) {
+      progBar.style.width = state.activeNav === "reader"
+        ? `${Math.min(100, (scrollY / maxScroll) * 100).toFixed(1)}%`
+        : "0%";
+    }
+
+    if (state.activeNav !== "reader" || state.userData.prefs.scrollMotion === false || !scrollItemsCache.length) {
+      return;
+    }
+
+    const vh = window.innerHeight || 800;
+    const speed = Math.max(1, Math.min(10, Number(state.userData.prefs.focusSpeed ?? 5)));
+    const intensity = Math.max(1, Math.min(10, Number(state.userData.prefs.focusIntensity ?? 5)));
+    // Higher speed -> narrower sweep band (words reveal faster per px scrolled)
+    const bandMult = 1.65 - (speed - 1) * 0.11;
+    // Higher intensity -> tighter focus spotlight & more distinct compare cascade lag
+    const passedOffset = Math.round(160 - (intensity - 1) * 14);
+    const cmpLag = 0.04 + (intensity - 1) * 0.025;
+
+    // Adaptive focal band: top starts generous so v1-v2 open crisp; bottom sweeps down so last verses finish lighting up
+    let focusY = vh * 0.46;
+    if (scrollY < 160) {
+      const topT = 1 - (scrollY / 160);
+      focusY = vh * (0.46 + topT * 0.14);
+    }
+    const remaining = maxScroll - scrollY;
+    if (remaining < 240) {
+      const botT = 1 - Math.max(0, remaining) / 240;
+      focusY = focusY + (vh + 120 - focusY) * botT;
+    }
+
+    let closestIdx = -1;
+    let closestDist = Infinity;
+
+    for (let i = 0; i < scrollItemsCache.length; i++) {
+      const item = scrollItemsCache[i];
+      const rect = item.el.getBoundingClientRect();
+
+      // Above viewport -> fully revealed & gently passed
+      if (rect.bottom < -40) {
+        if (!item.el.classList.contains("is-passed")) {
+          for (let w = 0; w < item.pWords.length; w++) item.pWords[w].classList.add("lit");
+          for (let w = 0; w < item.cWords.length; w++) item.cWords[w].classList.add("lit");
+          item.el.classList.add("is-passed");
+          item.el.classList.remove("is-focus");
+        }
+        continue;
+      }
+
+      // Well below viewport -> unlit
+      if (rect.top > vh + 100) {
+        if (item.el.classList.contains("is-passed") || item.el.classList.contains("is-focus") || (item.pWords[0] && item.pWords[0].classList.contains("lit"))) {
+          for (let w = 0; w < item.pWords.length; w++) item.pWords[w].classList.remove("lit");
+          for (let w = 0; w < item.cWords.length; w++) item.cWords[w].classList.remove("lit");
+          item.el.classList.remove("is-passed", "is-focus");
+        }
+        continue;
+      }
+
+      // Inside active viewport band -> scrub word-by-word dynamically!
+      const band = Math.max(rect.height * bandMult, vh * (0.14 * bandMult));
+      const rawP = (focusY - rect.top + 32) / band;
+      const p = rawP < 0 ? 0 : rawP > 1 ? 1 : rawP;
+
+      const pLitCount = Math.ceil(p * item.pWords.length);
+      for (let w = 0; w < item.pWords.length; w++) {
+        item.pWords[w].classList.toggle("lit", w < pLitCount);
+      }
+
+      if (item.cWords.length) {
+        const pCmp = p <= cmpLag ? 0 : Math.min(1, (p - cmpLag) / (1 - cmpLag));
+        const cLitCount = Math.ceil(pCmp * item.cWords.length);
+        for (let w = 0; w < item.cWords.length; w++) {
+          item.cWords[w].classList.toggle("lit", w < cLitCount);
+        }
+      }
+
+      const centerY = rect.top + rect.height * 0.5;
+      const dist = Math.abs(centerY - Math.min(focusY, vh * 0.52));
+      if (dist < closestDist) {
+        closestDist = dist;
+        closestIdx = i;
+      }
+
+      item.el.classList.toggle("is-passed", rect.bottom < focusY - passedOffset);
+      item.el.classList.remove("is-focus");
+    }
+
+    if (closestIdx >= 0) {
+      scrollItemsCache[closestIdx].el.classList.add("is-focus");
+      scrollItemsCache[closestIdx].el.classList.remove("is-passed");
+    }
+  }
+
+  function renderChapter() {
+    const data = state.chapterData;
+    if (!data) return;
+    const cfg = state.userData.config;
+    const compareOn = !!cfg.compareEnabled && !!data.compareLabel;
+    const isSide = compareOn && cfg.compareLayout === "side";
+    const chKey = `${data.b}-${data.c}`;
+    const isDone = !!state.userData.reading.completed[chKey];
+
+    const title = `${data.book.n} ${data.c}장`;
+    $("currentChapterTitle").textContent = title;
+    $("chapterHeadingTitle").textContent = title;
+    $("currentChapterDoneMark").classList.toggle("hidden", !isDone);
+
+    $("chapterVerMeta").textContent = compareOn
+      ? `${data.primaryShort} · ${data.compareShort} 대조`
+      : data.primaryLabel;
+
+    $("sideHeader").classList.toggle("hidden", !isSide);
+    if (isSide) {
+      $("sideColPrimary").textContent = data.primaryLabel;
+      $("sideColCompare").textContent = data.compareLabel;
+    }
+
+    const savedRefSet = new Set(state.userData.verses.map((v) => `${v.b}-${v.c}-${v.v}`));
+    const savedRefStrSet = new Set(state.userData.verses.map((v) => v.ref));
+    const highlights = state.userData.highlights || {};
+    const notes = state.userData.notes || {};
+
+    const listEl = $("verseList");
+    if (!data.verses.length) {
+      listEl.innerHTML = '<div class="empty">이 장의 본문 데이터가 없습니다.</div>';
+    } else {
+      listEl.innerHTML = data.verses.map((row) => {
+        const hl = highlights[row.verseKey];
+        const note = notes[row.verseKey];
+        const refStr = `${data.book.n} ${data.c}:${row.v}`;
+        const isSaved = savedRefSet.has(row.verseKey) || savedRefStrSet.has(refStr);
+        const isSel = state.selectedVerses.has(row.verseKey);
+        const pOmitted = row.primaryText === "(없음)" || row.primaryText === "(해당 절 없음)";
+        const cOmitted = row.compareText === "(없음)" || row.compareText === "(해당 절 없음)";
+
+        const pHtml = `${row.primaryPara ? '<span class="para-mark">¶</span>' : ""}${pOmitted ? `<span class="verse-omitted">${esc(row.primaryText)}</span>` : wrapRevealWords(row.primaryText, "rw")}`;
+        const cHtml = compareOn
+          ? `${row.comparePara ? '<span class="para-mark">¶</span>' : ""}${cOmitted ? `<span class="verse-omitted">${esc(row.compareText)}</span>` : wrapRevealWords(row.compareText, "rw-cmp")}`
+          : "";
+
+        let bodyHtml = "";
+        if (isSide) {
+          bodyHtml = `
+            <div class="verse-side-grid">
+              <div class="verse-side-col"><span class="verse-num">${esc(row.v)}</span>${pHtml}</div>
+              <div class="verse-side-col secondary">${cHtml}</div>
+            </div>
+          `;
+        } else {
+          bodyHtml = `
+            <div class="verse-primary"><span class="verse-num">${esc(row.v)}</span>${pHtml}</div>
+            ${compareOn ? `<div class="verse-compare-stacked"><span class="compare-tag">${esc(data.compareShort)}</span>${cHtml}</div>` : ""}
+          `;
+        }
+
+        const badgesHtml = (note || isSaved) ? `
+          <div class="verse-badges">
+            ${isSaved ? '<span class="verse-saved-chip"><span class="ember-mark" style="width:8px;height:8px;border-radius:2px;"></span>내 말씀</span>' : ""}
+            ${note ? `<button class="verse-note-chip" type="button" data-open-note="${esc(row.verseKey)}"><span>${esc(note.text)}</span></button>` : ""}
+          </div>
+        ` : "";
+
+        return `
+          <article class="verse-item ${hl ? `hl-${hl}` : ""} ${isSel ? "selected" : ""}" data-v-key="${esc(row.verseKey)}" data-v-num="${esc(row.v)}">
+            ${bodyHtml}
+            ${badgesHtml}
+          </article>
+        `;
+      }).join("");
+    }
+
+    // Chapter footer buttons
+    const prev = BibleEngine.getAdjacentChapter(state.books, data.b, data.c, -1);
+    const next = BibleEngine.getAdjacentChapter(state.books, data.b, data.c, 1);
+    $("prevChapterBtn").disabled = !prev;
+    $("nextChapterBtn").disabled = !next;
+
+    const completeBtn = $("toggleCompleteBtn");
+    completeBtn.classList.toggle("done", isDone);
+    completeBtn.textContent = isDone ? "통독 완료됨" : "이 장 읽기 완료";
+
+    rebuildScrollCache();
+  }
+
+  // --- Verse Selection & Dock ---
+  function clearSelection() {
+    state.selectedVerses.clear();
+    $("selectionDock").classList.add("hidden");
+    document.querySelectorAll(".verse-item.selected").forEach((el) => el.classList.remove("selected"));
+  }
+
+  function getSelectedVerseRows() {
+    if (!state.chapterData) return [];
+    return state.chapterData.verses.filter((r) => state.selectedVerses.has(r.verseKey));
+  }
+
+  function formatSelectionRef(rows) {
+    if (!rows.length || !state.chapterData) return "";
+    const bookName = state.chapterData.book.n;
+    const ch = state.chapterData.c;
+    if (rows.length === 1) return `${bookName} ${ch}:${rows[0].v}`;
+    const first = rows[0].vStart;
+    const last = rows[rows.length - 1].vEnd;
+    return `${bookName} ${ch}:${first}-${last} (${rows.length}절)`;
+  }
+
+  function updateSelectionDock() {
+    const rows = getSelectedVerseRows();
+    const dock = $("selectionDock");
+    if (!rows.length) {
+      dock.classList.add("hidden");
+      return;
+    }
+    $("focusDrawer").classList.add("hidden");
+    $("dockRef").textContent = formatSelectionRef(rows);
+    dock.classList.remove("hidden");
+  }
+
+  function applyHighlightToSelection(color) {
+    const rows = getSelectedVerseRows();
+    if (!rows.length) return;
+    for (const r of rows) {
+      if (color === "clear") delete state.userData.highlights[r.verseKey];
+      else state.userData.highlights[r.verseKey] = color;
+    }
+    clearSelection();
+    renderChapter();
+    saveState(color === "clear" ? "형광펜 해제됨" : `${HL_LABELS[color]} 형광펜 저장`);
+  }
+
+  async function copySelectedVerses() {
+    const rows = getSelectedVerseRows();
+    if (!rows.length || !state.chapterData) return;
+    const data = state.chapterData;
+    const compareOn = !!state.userData.config.compareEnabled && !!data.compareLabel;
+    const refTitle = formatSelectionRef(rows).replace(/\s*\(\d+절\)$/, "");
+
+    const lines = [];
+    if (compareOn) {
+      lines.push(`[${refTitle}]`);
+      for (const r of rows) {
+        lines.push(`${r.v}. (${data.primaryShort}) ${r.primaryText}`);
+        lines.push(`   (${data.compareShort}) ${r.compareText}`);
+      }
+    } else {
+      lines.push(`[${refTitle} · ${data.primaryLabel}]`);
+      for (const r of rows) {
+        lines.push(`${rows.length > 1 ? `${r.v}. ` : ""}${r.primaryText}`);
+      }
+    }
+    const text = lines.join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(compareOn ? "두 역본 함께 복사됨" : "구절이 복사됨");
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showToast("구절이 복사됨");
+    }
+    clearSelection();
+  }
+
+  // --- Note Sheet ---
+  function openNoteSheet(verseKey) {
+    const data = state.chapterData;
+    const row = data ? data.verses.find((r) => r.verseKey === verseKey) : null;
+    const existing = state.userData.notes[verseKey];
+
+    let ref = existing ? existing.ref : "";
+    let preview = "";
+    if (row && data) {
+      ref = `${data.book.n} ${data.c}:${row.v}`;
+      preview = row.primaryText;
+    } else if (existing) {
+      preview = existing.verseText || "";
+    }
+
+    state.editingNoteKey = verseKey;
+    $("noteSheetTitle").textContent = `${ref} 묵상 메모`;
+    $("noteVersePreview").textContent = preview || ref;
+    $("noteVersePreview").classList.toggle("hidden", !preview);
+    $("noteTextarea").value = existing ? existing.text : "";
+    $("noteDeleteBtn").classList.toggle("hidden", !existing);
+    $("noteSheet").classList.remove("hidden");
+    setTimeout(() => $("noteTextarea").focus(), 60);
+  }
+
+  function closeNoteSheet() {
+    $("noteSheet").classList.add("hidden");
+    state.editingNoteKey = null;
+  }
+
+  // --- Save Widget Verse Sheet ---
+  function openVerseSheet(item) {
+    state.editingVerse = {
+      id: item.id || `${item.b}-${item.c}-${item.v}`,
+      b: item.b,
+      c: item.c,
+      v: String(item.v),
+      ref: item.ref,
+      version: item.version || (state.chapterData ? state.chapterData.primaryLabel : ""),
+      fullText: item.fullText || item.shortText || "",
+      shortText: item.shortText || item.fullText || "",
+      compareVersion: item.compareVersion || "",
+      compareText: item.compareText || "",
+      categories: [...(item.categories || [])],
+      timeSlots: [...(item.timeSlots || ["morning", "afternoon", "evening", "night"])],
+      favorite: !!item.favorite
+    };
+    renderVerseSheet();
+    $("verseSheet").classList.remove("hidden");
+  }
+
+  function closeVerseSheet() {
+    $("verseSheet").classList.add("hidden");
+    state.editingVerse = null;
+  }
+
+  function updateVerseCharStatus() {
+    const len = $("verseShortText").value.trim().length;
+    const el = $("verseCharStatus");
+    if (len <= 44) {
+      el.style.color = "var(--ok)";
+      el.textContent = `${len}자 · 잠금화면·소형 위젯 적합`;
+    } else {
+      el.style.color = "var(--warn)";
+      el.textContent = `${len}자 · 잠금화면에서는 끝이 줄임표(...) 될 수 있음`;
+    }
+  }
+
+  function renderVerseSheet() {
+    const ed = state.editingVerse;
+    $("verseSheetTitle").textContent = ed.version ? `${ed.ref} (${ed.version})` : ed.ref;
+    const star = $("verseSheetStar");
+    star.textContent = ed.favorite ? "★" : "☆";
+    star.classList.toggle("on", ed.favorite);
+    $("verseShortText").value = ed.shortText;
+    updateVerseCharStatus();
+
+    const cmpWrap = $("verseComparePreviewWrap");
+    if (ed.compareText) {
+      cmpWrap.classList.remove("hidden");
+      $("verseComparePreview").textContent = `${ed.compareVersion ? `[${BibleEngine.shortVersionLabel(ed.compareVersion)}] ` : ""}${ed.compareText}`;
+    } else {
+      cmpWrap.classList.add("hidden");
+    }
+
+    const cats = state.userData.config.categories || [];
+    $("verseCatChips").innerHTML = cats.map((c) =>
+      `<button class="chip ${ed.categories.includes(c) ? "active" : ""}" type="button" data-vcat="${esc(c)}">${esc(c)}</button>`
+    ).join("");
+
+    $("verseSlotChips").innerHTML = TIME_SLOTS.map((s) =>
+      `<button class="chip ${ed.timeSlots.includes(s.key) ? "active" : ""}" type="button" data-vslot="${s.key}">${s.label}</button>`
+    ).join("");
+  }
+
+  // --- Book & Chapter Picker Sheet ---
+  function openPickerSheet() {
+    const cur = state.userData.reading.current;
+    state.pickerTestament = cur.b < 39 ? "OT" : "NT";
+    state.pickerSelectedBook = null;
+    renderPickerSheet();
+    $("pickerSheet").classList.remove("hidden");
+  }
+
+  function closePickerSheet() {
+    $("pickerSheet").classList.add("hidden");
+  }
+
+  function renderPickerSheet() {
+    const stats = BibleEngine.computeReadingStats(state.userData.reading.completed);
+    const cur = state.userData.reading.current;
+
+    document.querySelectorAll("#pickerTestamentTabs button").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.testament === state.pickerTestament);
+    });
+
+    if (state.pickerSelectedBook === null) {
+      $("pickerBooksGrid").classList.remove("hidden");
+      $("pickerChaptersWrap").classList.add("hidden");
+      $("pickerTitle").textContent = "성경 권 선택";
+      const list = state.books.filter((b) => b.t === state.pickerTestament);
+      $("pickerBooksGrid").innerHTML = list.map((b) => {
+        const done = stats.perBook[b.i] || 0;
+        const allDone = done >= b.c;
+        return `
+          <button class="picker-book-btn ${cur.b === b.i ? "active" : ""} ${allDone ? "all-done" : ""}" type="button" data-pick-book="${b.i}">
+            <span>${esc(b.n)}</span>
+            <span class="picker-book-cnt">${allDone ? "✓" : `${done}/${b.c}`}</span>
+          </button>
+        `;
+      }).join("");
+    } else {
+      const book = state.books[state.pickerSelectedBook];
+      $("pickerBooksGrid").classList.add("hidden");
+      $("pickerChaptersWrap").classList.remove("hidden");
+      $("pickerTitle").textContent = `${book.n} 장 선택`;
+      $("pickerSelectedBookName").textContent = `${book.n} (총 ${book.c}장)`;
+
+      const completed = state.userData.reading.completed;
+      const cells = [];
+      for (let ch = 1; ch <= book.c; ch++) {
+        const isDone = !!completed[`${book.i}-${ch}`];
+        const isCur = cur.b === book.i && cur.c === ch;
+        cells.push(`<button class="ch-cell ${isDone ? "done" : ""} ${isCur ? "current" : ""}" type="button" data-pick-ch="${ch}">${ch}</button>`);
+      }
+      $("pickerChaptersGrid").innerHTML = cells.join("");
+    }
+  }
+
+  // --- TAB 2: Reading Plan ---
+  function renderPlan() {
+    const completed = state.userData.reading.completed;
+    const stats = BibleEngine.computeReadingStats(completed);
+    const cur = state.userData.reading.current;
+    const curBook = state.books[cur.b] || BibleEngine.DEFAULT_BOOKS_META[0];
+    const nextBook = state.books[stats.nextUnread.b] || BibleEngine.DEFAULT_BOOKS_META[0];
+
+    $("planSummaryCard").innerHTML = `
+      <div class="stats-hero">
+        <div>
+          <div class="big-pct">${stats.totalPct.toFixed(1)}%</div>
+          <div class="stats-sub">전체 ${stats.totalDone.toLocaleString()} / ${stats.totalChapters.toLocaleString()}장 완료 · 오늘 ${stats.todayCount}장</div>
+        </div>
+        <div class="streak-badge">
+          <span class="ember-mark" aria-hidden="true"></span>
+          <span>연속 ${stats.streak}일</span>
+        </div>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" style="width:${Math.min(100, stats.totalPct)}%"></div>
+      </div>
+      <div class="dual-progress">
+        <div>
+          <div class="dp-row"><span>구약</span><span>${stats.otDone}/${stats.otTotal} (${stats.otPct}%)</span></div>
+          <div class="progress-track" style="height:4px;margin-top:8px;">
+            <div class="progress-fill" style="width:${Math.min(100, stats.otPct)}%"></div>
+          </div>
+        </div>
+        <div>
+          <div class="dp-row"><span>신약</span><span>${stats.ntDone}/${stats.ntTotal} (${stats.ntPct}%)</span></div>
+          <div class="progress-track" style="height:4px;margin-top:8px;">
+            <div class="progress-fill" style="width:${Math.min(100, stats.ntPct)}%"></div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    $("planResumeRow").innerHTML = `
+      <button class="resume-card" type="button" data-jump-b="${cur.b}" data-jump-c="${cur.c}">
+        <div class="resume-kicker">마지막으로 보던 곳</div>
+        <div class="resume-val">${esc(curBook.n)} ${cur.c}장 →</div>
+      </button>
+      <button class="resume-card" type="button" data-jump-b="${stats.nextUnread.b}" data-jump-c="${stats.nextUnread.c}">
+        <div class="resume-kicker">다음 미완료 장</div>
+        <div class="resume-val">${esc(nextBook.n)} ${stats.nextUnread.c}장 →</div>
+      </button>
+    `;
+
+    document.querySelectorAll("#planFilterChips [data-plan-filter]").forEach((c) => {
+      c.classList.toggle("active", c.dataset.planFilter === state.planFilter);
+    });
+
+    const filteredBooks = state.books.filter((b) => {
+      if (state.planFilter === "OT") return b.t === "OT";
+      if (state.planFilter === "NT") return b.t === "NT";
+      if (state.planFilter === "unread") return (stats.perBook[b.i] || 0) < b.c;
+      return true;
+    });
+
+    $("planBookList").innerHTML = filteredBooks.map((b) => {
+      const done = stats.perBook[b.i] || 0;
+      const pct = Math.round((done / b.c) * 100);
+      const isOpen = state.expandedPlanBook === b.i;
+      let gridHtml = "";
+      if (isOpen) {
+        const cells = [];
+        for (let ch = 1; ch <= b.c; ch++) {
+          const isChDone = !!completed[`${b.i}-${ch}`];
+          cells.push(`
+            <button class="ch-cell ${isChDone ? "done" : ""}" type="button" data-plan-toggle-b="${b.i}" data-plan-toggle-c="${ch}">
+              ${ch}
+            </button>
+          `);
+        }
+        gridHtml = `
+          <div class="book-plan-body">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;gap:8px;flex-wrap:wrap;">
+              <span style="font-size:11.5px;color:var(--ink-muted);">번호 탭: 읽기 완료 토글</span>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm" type="button" data-jump-b="${b.i}" data-jump-c="1">1장 읽기</button>
+                <button class="btn btn-sm" type="button" data-book-all-done="${b.i}">${done >= b.c ? "전체 해제" : "이 책 전체 완료"}</button>
+              </div>
+            </div>
+            <div class="ch-grid">${cells.join("")}</div>
+          </div>
+        `;
+      }
+      return `
+        <div class="book-plan-card">
+          <button class="book-plan-head" type="button" data-plan-expand="${b.i}">
+            <div>
+              <div class="book-plan-name">${esc(b.n)} ${done >= b.c ? '<span class="sapphire-mark sm" aria-label="완료"></span>' : ""}</div>
+              <div class="progress-track" style="width:140px;height:3px;margin-top:8px;">
+                <div class="progress-fill" style="width:${pct}%"></div>
+              </div>
+            </div>
+            <div class="book-plan-meta">${done} / ${b.c}장 (${pct}%) ${isOpen ? "▴" : "▾"}</div>
+          </button>
+          ${gridHtml}
+        </div>
+      `;
+    }).join("");
+  }
+
+  // --- TAB 3: Search ---
+  function updateSearchScopeLabels() {
+    const primary = state.bibles.find((b) => b.key === state.userData.config.activeBibleKey);
+    const compare = state.bibles.find((b) => b.key === state.userData.config.compareBibleKey);
+    $("scopePrimaryBtn").textContent = primary ? primary.shortLabel : "주 역본";
+    $("scopeCompareBtn").textContent = compare ? compare.shortLabel : "비교 역본";
+    $("scopeCompareBtn").classList.toggle("hidden", !compare);
+    $("searchCompareToggle").textContent = `대조 표시: ${state.searchShowCompare ? "ON" : "OFF"}`;
+  }
+
+  function highlightKeywords(text, keywords) {
+    let html = esc(text);
+    if (!keywords || !keywords.length) return html;
+    for (const kw of keywords) {
+      if (!kw) continue;
+      const escapedKw = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      html = html.replace(new RegExp(`(${escapedKw})`, "gi"), '<mark class="kw">$1</mark>');
+    }
+    return html;
+  }
+
+  async function runSearch(query) {
+    const q = (query || "").trim();
+    if (!q) return;
+    $("searchInfo").textContent = "검색 중...";
+    const res = await backend.search(q, state.searchScope);
+    state.lastSearch = res;
+    renderSearchResults();
+  }
+
+  function renderSearchResults() {
+    const res = state.lastSearch;
+    if (res.info) $("searchInfo").textContent = res.info;
+    const listEl = $("searchResults");
+    if (!res.info) {
+      listEl.innerHTML = "";
+      return;
+    }
+    if (!res.items || !res.items.length) {
+      listEl.innerHTML = '<div class="empty">일치하는 구절이 없습니다.</div>';
+      return;
+    }
+
+    listEl.innerHTML = res.items.map((item, idx) => {
+      const showCompare = state.searchShowCompare && item.compareText;
+      return `
+        <div class="card">
+          <div class="card-head">
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="ref-badge">${esc(item.ref)}</span>
+              <span class="ver-pill">${esc(item.shortVersion || item.version)}</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button class="btn btn-sm" type="button" data-search-jump="${idx}">장 읽기</button>
+              <button class="btn btn-sm btn-primary" type="button" data-search-save="${idx}">+ 담기</button>
+            </div>
+          </div>
+          <div class="card-verse">${highlightKeywords(item.text, res.keywords)}</div>
+          ${showCompare ? `<div class="card-compare"><span class="compare-tag">${esc(item.compareShortVersion || "")}</span>${highlightKeywords(item.compareText, res.keywords)}</div>` : ""}
+        </div>
+      `;
+    }).join("");
+  }
+
+  // --- TAB 4: My Records (Verses / Highlights / Memos) ---
+  function renderNotes() {
+    const verses = state.userData.verses || [];
+    const highlights = state.userData.highlights || {};
+    const notes = state.userData.notes || {};
+    const hlKeys = Object.keys(highlights);
+    const noteKeys = Object.keys(notes);
+
+    $("countVerses").textContent = verses.length;
+    $("countHighlights").textContent = hlKeys.length;
+    $("countMemos").textContent = noteKeys.length;
+
+    document.querySelectorAll("#notesSubTabs button").forEach((b) => {
+      b.classList.toggle("active", b.dataset.sub === state.notesSub);
+    });
+
+    const filterRow = $("notesFilterRow");
+    const listEl = $("notesList");
+
+    if (state.notesSub === "verses") {
+      const cats = state.userData.config.categories || [];
+      const favCount = verses.filter((v) => v.favorite).length;
+      const filters = [
+        { key: "__all__", label: `전체 (${verses.length})` },
+        { key: "__fav__", label: `★ 즐겨찾기 (${favCount})` },
+        ...cats.map((c) => ({
+          key: c,
+          label: `${c} (${verses.filter((v) => (v.categories || []).includes(c)).length})`
+        }))
+      ];
+      if (!filters.some((f) => f.key === state.notesFilter)) state.notesFilter = "__all__";
+      filterRow.innerHTML = filters.map((f) =>
+        `<button class="chip ${state.notesFilter === f.key ? "active" : ""}" type="button" data-nfilter="${esc(f.key)}">${esc(f.label)}</button>`
+      ).join("");
+
+      let filtered = verses;
+      if (state.notesFilter === "__fav__") filtered = verses.filter((v) => v.favorite);
+      else if (state.notesFilter !== "__all__") filtered = verses.filter((v) => (v.categories || []).includes(state.notesFilter));
+
+      if (!filtered.length) {
+        listEl.innerHTML = '<div class="empty">저장된 말씀이 없습니다.<br/>성경 읽기나 검색에서 구절을 눌러 [위젯 담기]로 추가해 보세요.</div>';
+        return;
+      }
+
+      const slotMap = Object.fromEntries(TIME_SLOTS.map((s) => [s.key, s.label.split(" ")[0]]));
+      listEl.innerHTML = filtered.map((v) => {
+        const catTags = (v.categories || []).map((c) => `<span class="tag">#${esc(c)}</span>`).join("");
+        const slotTags = (v.timeSlots || []).map((s) => `<span class="tag">${esc(slotMap[s] || s)}</span>`).join("");
+        const isConfirm = state.deleteConfirmId === v.id;
+        return `
+          <div class="card">
+            <div class="card-head">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span class="ref-badge">${esc(v.ref)}</span>
+                ${v.version ? `<span class="ver-pill">${esc(BibleEngine.shortVersionLabel(v.version))}</span>` : ""}
+              </div>
+              <button class="star-btn ${v.favorite ? "on" : ""}" type="button" data-fav-id="${esc(v.id)}">${v.favorite ? "★" : "☆"}</button>
+            </div>
+            <div class="card-verse">${esc(v.shortText)}</div>
+            ${v.compareText ? `<div class="card-compare"><span class="compare-tag">${esc(BibleEngine.shortVersionLabel(v.compareVersion || "비교"))}</span>${esc(v.compareText)}</div>` : ""}
+            <div class="tags">${catTags}${slotTags}</div>
+            <div class="card-actions">
+              ${typeof v.b === "number" ? `<button class="btn btn-sm" type="button" data-jump-b="${v.b}" data-jump-c="${v.c}" data-jump-v="${esc(v.v || 1)}">장 열기</button>` : ""}
+              <button class="btn btn-sm" type="button" data-edit-verse="${esc(v.id)}">편집</button>
+              <button class="btn btn-sm btn-danger" type="button" data-del-verse="${esc(v.id)}">${isConfirm ? "정말 삭제?" : "삭제"}</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    } else if (state.notesSub === "highlights") {
+      const colors = ["__all__", "yellow", "green", "blue", "pink", "purple"];
+      if (!colors.includes(state.notesFilter)) state.notesFilter = "__all__";
+      filterRow.innerHTML = colors.map((c) => {
+        const cnt = c === "__all__" ? hlKeys.length : hlKeys.filter((k) => highlights[k] === c).length;
+        return `<button class="chip ${state.notesFilter === c ? "active" : ""}" type="button" data-nfilter="${c}">${c === "__all__" ? "전체" : HL_LABELS[c]} (${cnt})</button>`;
+      }).join("");
+
+      const filteredKeys = state.notesFilter === "__all__"
+        ? hlKeys
+        : hlKeys.filter((k) => highlights[k] === state.notesFilter);
+
+      if (!filteredKeys.length) {
+        listEl.innerHTML = '<div class="empty">표시한 형광펜 구절이 없습니다.<br/>읽기 화면에서 절을 탭해 색상을 입혀 보세요.</div>';
+        return;
+      }
+
+      listEl.innerHTML = filteredKeys.map((k) => {
+        const [bStr, cStr, vStr] = k.split("-");
+        const b = parseInt(bStr, 10);
+        const c = parseInt(cStr, 10);
+        const book = state.books[b] || BibleEngine.DEFAULT_BOOKS_META[0];
+        const color = highlights[k];
+        return `
+          <div class="card" style="background:var(--hl-${color});">
+            <div class="card-head" style="margin-bottom:0;">
+              <div>
+                <span class="ref-badge">${esc(book.n)} ${c}:${esc(vStr)}</span>
+                <span class="ver-pill" style="margin-left:6px;">${HL_LABELS[color]}</span>
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="btn btn-sm" type="button" data-jump-b="${b}" data-jump-c="${c}" data-jump-v="${esc(vStr)}">바로가기</button>
+                <button class="btn btn-sm btn-danger" type="button" data-del-hl="${esc(k)}">해제</button>
+              </div>
+            </div>
+          </div>
+        `;
+      }).join("");
+    } else {
+      filterRow.innerHTML = "";
+      if (!noteKeys.length) {
+        listEl.innerHTML = '<div class="empty">작성한 묵상 메모가 없습니다.<br/>읽기 화면에서 구절을 탭해 묵상을 남겨 보세요.</div>';
+        return;
+      }
+
+      const sorted = noteKeys
+        .map((k) => ({ key: k, ...notes[k] }))
+        .sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+
+      listEl.innerHTML = sorted.map((n) => {
+        const [bStr, cStr, vStr] = n.key.split("-");
+        return `
+          <div class="card">
+            <div class="card-head">
+              <span class="ref-badge">${esc(n.ref)}</span>
+              <span style="font-size:11px;color:var(--ink-muted);">${esc((n.updatedAt || "").slice(0, 10))}</span>
+            </div>
+            <div style="white-space:pre-wrap;font-size:14.5px;line-height:1.6;">${esc(n.text)}</div>
+            <div class="card-actions">
+              <button class="btn btn-sm" type="button" data-jump-b="${bStr}" data-jump-c="${cStr}" data-jump-v="${esc(vStr)}">말씀 보기</button>
+              <button class="btn btn-sm" type="button" data-edit-memo="${esc(n.key)}">수정</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+    }
+  }
+
+  // --- TAB 5: Widget & Offline Data ---
+  function getCurrentTimeSlot() {
+    const h = new Date().getHours();
+    if (h >= 5 && h < 11) return "morning";
+    if (h >= 11 && h < 17) return "afternoon";
+    if (h >= 17 && h < 22) return "evening";
+    return "night";
+  }
+
+  function renderWidgetTab() {
+    const cfg = state.userData.config;
+    const verses = state.userData.verses || [];
+    const stats = BibleEngine.computeReadingStats(state.userData.reading.completed);
+    const cur = state.userData.reading.current;
+    const curBook = state.books[cur.b] || BibleEngine.DEFAULT_BOOKS_META[0];
+    const snippet = state.userData.reading.currentSnippet;
+
+    let sample = null;
+    let poolInfo = "";
+    if (cfg.widgetMode === "reading") {
+      sample = snippet
+        ? { ref: snippet.ref, shortText: snippet.text, compareText: snippet.compareText }
+        : { ref: `${curBook.n} ${cur.c}장`, shortText: "통독을 시작해 보세요", compareText: "" };
+      poolInfo = `통독 모드 · ${stats.totalPct.toFixed(1)}%`;
+    } else {
+      let pool = verses;
+      if (cfg.widgetMode === "favorite") pool = verses.filter((v) => v.favorite);
+      else if (cfg.widgetMode === "category") pool = verses.filter((v) => (v.categories || []).includes(cfg.activeCategory));
+      else if (cfg.widgetMode === "timeSlot") pool = verses.filter((v) => (v.timeSlots || []).includes(getCurrentTimeSlot()));
+      if (!pool.length) pool = verses;
+      sample = pool[0] || null;
+      poolInfo = `후보 ${pool.length}구절 · ${cfg.refreshMinutes}분 주기`;
+    }
+
+    const showCmp = !!cfg.widgetShowCompare && sample && sample.compareText;
+    const showProg = !!cfg.widgetShowProgress;
+
+    $("widgetPreviewArea").innerHTML = `
+      <div class="ios-widget-card">
+        <div class="ios-widget-top">
+          <span class="ios-widget-top-left">
+            <span class="sapphire-mark sm" aria-hidden="true"></span>
+            <span>${sample ? esc(sample.ref) : "ReadBible"}</span>
+          </span>
+          <span class="ios-widget-mode">${esc(poolInfo)}</span>
+        </div>
+        <div class="ios-widget-body">${sample ? esc(sample.shortText) : "내 말씀을 추가하거나 통독 모드를 선택해 주세요."}</div>
+        ${showCmp ? `<div class="ios-widget-compare">${esc(sample.compareText)}</div>` : ""}
+        ${showProg ? `
+          <div class="progress-track" style="height:3px;margin-top:14px;">
+            <div class="progress-fill" style="width:${Math.min(100, stats.totalPct)}%"></div>
+          </div>
+          <div class="ios-widget-foot">
+            <span>통독 ${stats.totalDone}/${stats.totalChapters}장 (${stats.totalPct.toFixed(1)}%)</span>
+            <span style="color:var(--ink);font-weight:500;">${esc(curBook.n)} ${cur.c}장 →</span>
+          </div>
+        ` : ""}
+      </div>
+    `;
+
+    $("widgetModeGrid").innerHTML = WIDGET_MODES.map((m) => `
+      <button class="mode-card ${cfg.widgetMode === m.key ? "active" : ""}" type="button" data-wmode="${m.key}">
+        <div class="mode-name">${m.name}</div>
+        <div class="mode-desc">${m.desc}</div>
+      </button>
+    `).join("");
+
+    const catWrap = $("widgetActiveCatWrap");
+    if (cfg.widgetMode === "category") {
+      catWrap.classList.remove("hidden");
+      $("widgetActiveCatChips").innerHTML = (cfg.categories || []).map((c) => {
+        const cnt = verses.filter((v) => (v.categories || []).includes(c)).length;
+        return `<button class="chip ${cfg.activeCategory === c ? "active" : ""}" type="button" data-wcat="${esc(c)}">${esc(c)} (${cnt})</button>`;
+      }).join("");
+    } else {
+      catWrap.classList.add("hidden");
+    }
+
+    $("toggleWidgetCompare").classList.toggle("on", !!cfg.widgetShowCompare);
+    $("toggleWidgetProgress").classList.toggle("on", !!cfg.widgetShowProgress);
+
+    $("widgetIntervalChips").innerHTML = INTERVALS.map((it) =>
+      `<button class="chip ${cfg.refreshMinutes === it.min ? "active" : ""}" type="button" data-wint="${it.min}">${it.label}</button>`
+    ).join("");
+
+    $("catManageRow").innerHTML = (cfg.categories || []).map((c) => `
+      <span class="chip" style="display:inline-flex;align-items:center;gap:6px;cursor:default;">
+        <span>${esc(c)}</span>
+        <button type="button" data-del-cat="${esc(c)}" style="border:none;background:transparent;padding:0;color:var(--ink-muted);font-size:14px;">×</button>
+      </span>
+    `).join("");
+
+    $("pwaUrlInput").value = cfg.pwaUrl || (location.protocol.startsWith("http") ? location.href.split("#")[0].split("?")[0] : "");
+
+    // Offline Bibles Management Card
+    const biblesHtml = state.bibles.map((b) => `
+      <div class="toggle-row">
+        <div>
+          <div style="font-weight:700;font-size:14px;">${esc(b.label)} ${b.custom ? '<span class="ver-pill">사용자 추가</span>' : ""}</div>
+          <div style="font-size:12px;color:${b.offlineReady ? "var(--ok)" : "var(--ink-muted)"};">
+            ${b.offlineReady ? "✓ 기기 오프라인 저장 완료 (데이터 0)" : "아직 캐시 안 됨"}
+          </div>
+        </div>
+        ${b.custom && state.env === "pwa" ? `<button class="btn btn-sm btn-danger" type="button" data-del-bible="${esc(b.key)}">삭제</button>` : ""}
+      </div>
+    `).join("");
+
+    const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+    const installHint = (state.env === "pwa" && !isStandalone)
+      ? `<div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--hairline);font-size:13px;color:var(--ink-compare);line-height:1.6;">
+          <b>앱으로 설치하기 (7일 만료 없음 · 오프라인 실행):</b><br/>
+          아이폰 Safari 하단 <b>공유(□↑) → 홈 화면에 추가</b>를 누르면 앱처럼 전체화면으로 실행됩니다.
+        </div>`
+      : "";
+
+    $("offlineBiblesCard").innerHTML = `
+      ${biblesHtml || '<div style="font-size:14px;color:var(--ink-muted);padding:6px 0;">아직 기기에 저장된 역본이 없습니다. 아래에서 성경 파일을 선택해 주세요.</div>'}
+      ${state.env === "pwa" ? `
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:12px;border-top:1px solid var(--hairline);">
+          ${state.bibles.length ? '<button class="btn btn-primary btn-sm" id="cacheAllOfflineBtn" type="button">전체 역본 오프라인 저장</button>' : ""}
+          <label class="btn btn-sm ${state.bibles.length ? "" : "btn-primary"}" style="${state.bibles.length ? "background:var(--bg);" : ""}cursor:pointer;">
+            + 새 역본 파일 추가 (복수 선택 가능)
+            <input type="file" id="uploadBibleInput" accept=".json,.txt,.csv,.tsv" multiple class="hidden" />
+          </label>
+        </div>
+        ${installHint}
+      ` : `<div style="font-size:13px;color:var(--ink-muted);margin-top:10px;">Scriptable에서는 iCloud <code>BibleApp/bibles/</code> 폴더의 모든 JSON 역본을 자동으로 읽습니다.</div>`}
+    `;
+
+    renderCloudSyncUI();
+  }
+
+  // --- Event Wiring ---
+  function bindEvents() {
+    // Bottom nav
+    document.querySelectorAll(".nav-item").forEach((btn) => {
+      btn.addEventListener("click", () => switchNav(btn.dataset.nav));
+    });
+
+    // Reader header controls
+    $("wordmarkHomeBtn").addEventListener("click", openPickerSheet);
+    $("wordmarkOtherBtn").addEventListener("click", () => switchNav("reader"));
+    $("bookPickerBtn").addEventListener("click", openPickerSheet);
+    $("compareToggleBtn").addEventListener("click", async () => {
+      if (state.bibles.length < 2) {
+        showToast("비교할 두 번째 역본을 추가해 주세요");
+        return;
+      }
+      state.userData.config.compareEnabled = !state.userData.config.compareEnabled;
+      renderVersionControls();
+      await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+      showToast(state.userData.config.compareEnabled ? "두 역본 대조 ON" : "단일 역본 보기");
+    });
+
+    $("primaryVersionSelect").addEventListener("change", (e) => handleVersionChange("primary", e.target.value));
+    $("sheetPrimaryVer").addEventListener("change", (e) => handleVersionChange("primary", e.target.value));
+    $("compareVersionSelect").addEventListener("change", (e) => handleVersionChange("compare", e.target.value));
+    $("sheetCompareVer").addEventListener("change", (e) => handleVersionChange("compare", e.target.value));
+
+    $("swapVersionsBtn").addEventListener("click", async () => {
+      const cfg = state.userData.config;
+      if (!cfg.compareBibleKey) return;
+      const tmp = cfg.activeBibleKey;
+      cfg.activeBibleKey = cfg.compareBibleKey;
+      cfg.compareBibleKey = tmp;
+      renderVersionControls();
+      await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+      showToast("주 역본과 비교 역본을 바꿨습니다");
+    });
+
+    $("compareLayoutSeg").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-layout]");
+      if (!btn) return;
+      state.userData.config.compareLayout = btn.dataset.layout;
+      renderVersionControls();
+      renderChapter();
+      saveState();
+    });
+
+    // Display settings sheet
+    $("displaySettingsBtn").addEventListener("click", () => $("displaySheet").classList.remove("hidden"));
+    $("displayCloseBtn").addEventListener("click", () => $("displaySheet").classList.add("hidden"));
+    $("displaySheet").addEventListener("click", (e) => {
+      if (e.target.id === "displaySheet") $("displaySheet").classList.add("hidden");
+    });
+
+    $("themeSelector").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-set-theme]");
+      if (!btn) return;
+      state.userData.prefs.theme = btn.dataset.setTheme;
+      applyPrefs();
+      saveState();
+    });
+
+    $("fontSelector").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-set-font]");
+      if (!btn) return;
+      state.userData.prefs.fontFamily = btn.dataset.setFont;
+      applyPrefs();
+      saveState();
+    });
+
+    $("customFontsRow").addEventListener("click", async (e) => {
+      const pick = e.target.closest("[data-set-custom-font]");
+      if (pick) {
+        state.userData.prefs.fontFamily = pick.dataset.setCustomFont;
+        applyPrefs();
+        saveState();
+        return;
+      }
+      const del = e.target.closest("[data-del-custom-font]");
+      if (del && backend.deleteCustomFont) {
+        const key = del.dataset.delCustomFont;
+        await backend.deleteCustomFont(key);
+        state.customFonts = state.customFonts.filter((f) => f.key !== key);
+        if (state.userData.prefs.fontFamily === key) state.userData.prefs.fontFamily = "ridi";
+        applyPrefs();
+        saveState("사용자 폰트 삭제됨");
+      }
+    });
+
+    $("uploadFontInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length || !backend.addCustomFont) return;
+      let lastAdded = null;
+      for (const file of files) {
+        try {
+          const buf = await file.arrayBuffer();
+          const font = await backend.addCustomFont(file.name, buf);
+          state.customFonts.push(font);
+          lastAdded = font;
+        } catch (err) {
+          showToast(`${file.name} 로드 실패`);
+        }
+      }
+      if (lastAdded) {
+        state.userData.prefs.fontFamily = lastAdded.key;
+        applyPrefs();
+        saveState(`"${lastAdded.name}" 서체 적용 및 오프라인 저장됨`);
+      }
+      e.target.value = "";
+    });
+
+    $("fontSizeRange").addEventListener("input", (e) => {
+      state.userData.prefs.fontSize = Number(e.target.value);
+      applyPrefs();
+      saveState();
+    });
+    $("fontDecBtn").addEventListener("click", () => {
+      state.userData.prefs.fontSize = Math.max(14, (state.userData.prefs.fontSize || 17) - 1);
+      applyPrefs();
+      saveState();
+    });
+    $("fontIncBtn").addEventListener("click", () => {
+      state.userData.prefs.fontSize = Math.min(24, (state.userData.prefs.fontSize || 17) + 1);
+      applyPrefs();
+      saveState();
+    });
+    $("lineHeightRange").addEventListener("input", (e) => {
+      state.userData.prefs.lineHeight = Number(e.target.value);
+      applyPrefs();
+      saveState();
+    });
+    // Dedicated Scroll Focus Mode Drawer
+    function toggleFocusDrawer(forceOpen) {
+      const drawer = $("focusDrawer");
+      const willOpen = typeof forceOpen === "boolean" ? forceOpen : drawer.classList.contains("hidden");
+      if (willOpen) clearSelection();
+      drawer.classList.toggle("hidden", !willOpen);
+    }
+
+    $("focusModeBtn").addEventListener("click", () => toggleFocusDrawer());
+    $("focusDrawerCloseBtn").addEventListener("click", () => toggleFocusDrawer(false));
+    $("openFocusFromDisplayBtn").addEventListener("click", () => {
+      $("displaySheet").classList.add("hidden");
+      toggleFocusDrawer(true);
+    });
+    $("focusModeSwitch").addEventListener("click", () => {
+      state.userData.prefs.scrollMotion = state.userData.prefs.scrollMotion === false;
+      applyFocusParams();
+      saveState(state.userData.prefs.scrollMotion ? "스크롤 포커스 모드 ON" : "스크롤 포커스 모드 OFF");
+    });
+    $("focusPresets").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-preset]");
+      if (!btn) return;
+      const pr = FOCUS_PRESETS[btn.dataset.preset];
+      if (!pr) return;
+      state.userData.prefs.scrollMotion = true;
+      Object.assign(state.userData.prefs, pr);
+      applyFocusParams();
+      saveState(`"${btn.textContent}" 프리셋 적용`);
+    });
+    $("focusSpeedRange").addEventListener("input", (e) => {
+      state.userData.prefs.focusSpeed = Number(e.target.value);
+      applyFocusParams();
+      saveState();
+    });
+    $("focusContrastRange").addEventListener("input", (e) => {
+      state.userData.prefs.focusContrast = Number(e.target.value);
+      applyFocusParams();
+      saveState();
+    });
+    $("focusIntensityRange").addEventListener("input", (e) => {
+      state.userData.prefs.focusIntensity = Number(e.target.value);
+      applyFocusParams();
+      saveState();
+    });
+    $("focusResetBtn").addEventListener("click", () => {
+      state.userData.prefs.scrollMotion = true;
+      Object.assign(state.userData.prefs, FOCUS_PRESETS.reboot);
+      applyFocusParams();
+      saveState("리부트 기본값으로 초기화됨");
+    });
+
+    window.addEventListener("scroll", scheduleScrollReveal, { passive: true });
+    window.addEventListener("resize", scheduleScrollReveal, { passive: true });
+
+    // Verse tap & note chip tap
+    $("verseList").addEventListener("click", (e) => {
+      const noteBtn = e.target.closest("[data-open-note]");
+      if (noteBtn) {
+        e.stopPropagation();
+        openNoteSheet(noteBtn.dataset.openNote);
+        return;
+      }
+      const item = e.target.closest(".verse-item");
+      if (!item) return;
+      const key = item.dataset.vKey;
+      if (state.selectedVerses.has(key)) {
+        state.selectedVerses.delete(key);
+        item.classList.remove("selected");
+      } else {
+        state.selectedVerses.add(key);
+        item.classList.add("selected");
+      }
+      updateSelectionDock();
+    });
+
+    // Selection dock actions
+    $("selectionDock").addEventListener("click", (e) => {
+      const hlBtn = e.target.closest("[data-hl]");
+      if (hlBtn) {
+        applyHighlightToSelection(hlBtn.dataset.hl);
+        return;
+      }
+    });
+
+    $("dockNoteBtn").addEventListener("click", () => {
+      const rows = getSelectedVerseRows();
+      if (!rows.length) return;
+      const firstKey = rows[0].verseKey;
+      clearSelection();
+      openNoteSheet(firstKey);
+    });
+
+    $("dockSaveVerseBtn").addEventListener("click", () => {
+      const rows = getSelectedVerseRows();
+      if (!rows.length || !state.chapterData) return;
+      const data = state.chapterData;
+      const first = rows[0];
+      const ref = formatSelectionRef(rows).replace(/\s*\(\d+절\)$/, "");
+      const combinedText = rows.map((r) => r.primaryText).join(" ");
+      const combinedCompare = rows.some((r) => r.compareText)
+        ? rows.map((r) => r.compareText || "").filter(Boolean).join(" ")
+        : "";
+      clearSelection();
+      openVerseSheet({
+        id: `${state.userData.config.activeBibleKey}:${data.b}-${data.c}-${first.v}`,
+        b: data.b,
+        c: data.c,
+        v: rows.length === 1 ? first.v : `${first.vStart}-${rows[rows.length - 1].vEnd}`,
+        ref,
+        version: data.primaryLabel,
+        fullText: combinedText,
+        shortText: combinedText,
+        compareVersion: data.compareLabel || "",
+        compareText: combinedCompare
+      });
+    });
+
+    $("dockCopyBtn").addEventListener("click", copySelectedVerses);
+
+    // Chapter prev / complete / next
+    $("prevChapterBtn").addEventListener("click", () => {
+      if (!state.chapterData) return;
+      const prev = BibleEngine.getAdjacentChapter(state.books, state.chapterData.b, state.chapterData.c, -1);
+      if (prev) loadChapter(prev.b, prev.c);
+    });
+
+    $("nextChapterBtn").addEventListener("click", () => {
+      if (!state.chapterData) return;
+      const next = BibleEngine.getAdjacentChapter(state.books, state.chapterData.b, state.chapterData.c, 1);
+      if (next) loadChapter(next.b, next.c);
+    });
+
+    $("toggleCompleteBtn").addEventListener("click", () => {
+      if (!state.chapterData) return;
+      const chKey = `${state.chapterData.b}-${state.chapterData.c}`;
+      const completed = state.userData.reading.completed;
+      if (completed[chKey]) {
+        delete completed[chKey];
+        renderChapter();
+        saveState("읽기 완료를 취소했습니다");
+      } else {
+        completed[chKey] = BibleEngine.formatLocalDate(new Date());
+        renderChapter();
+        const stats = BibleEngine.computeReadingStats(completed);
+        saveState(`${state.chapterData.book.n} ${state.chapterData.c}장 통독 완료! (${stats.totalPct.toFixed(1)}%)`);
+      }
+    });
+
+    // Picker sheet events
+    $("pickerCloseBtn").addEventListener("click", closePickerSheet);
+    $("pickerSheet").addEventListener("click", (e) => {
+      if (e.target.id === "pickerSheet") closePickerSheet();
+    });
+    $("pickerTestamentTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-testament]");
+      if (!btn) return;
+      state.pickerTestament = btn.dataset.testament;
+      state.pickerSelectedBook = null;
+      renderPickerSheet();
+    });
+    $("pickerBooksGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-pick-book]");
+      if (!btn) return;
+      state.pickerSelectedBook = Number(btn.dataset.pickBook);
+      renderPickerSheet();
+    });
+    $("pickerBackBooksBtn").addEventListener("click", () => {
+      state.pickerSelectedBook = null;
+      renderPickerSheet();
+    });
+    $("pickerChaptersGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-pick-ch]");
+      if (!btn) return;
+      const b = state.pickerSelectedBook;
+      const c = Number(btn.dataset.pickCh);
+      closePickerSheet();
+      loadChapter(b, c);
+    });
+
+    // Reading Plan events
+    $("planFilterChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-plan-filter]");
+      if (!btn) return;
+      state.planFilter = btn.dataset.planFilter;
+      renderPlan();
+    });
+
+    $("view-plan").addEventListener("click", (e) => {
+      const jump = e.target.closest("[data-jump-b]");
+      if (jump) {
+        switchNav("reader");
+        loadChapter(Number(jump.dataset.jumpB), Number(jump.dataset.jumpC));
+        return;
+      }
+      const exp = e.target.closest("[data-plan-expand]");
+      if (exp) {
+        const idx = Number(exp.dataset.planExpand);
+        state.expandedPlanBook = state.expandedPlanBook === idx ? null : idx;
+        renderPlan();
+        return;
+      }
+      const toggleCh = e.target.closest("[data-plan-toggle-b]");
+      if (toggleCh) {
+        const key = `${toggleCh.dataset.planToggleB}-${toggleCh.dataset.planToggleC}`;
+        if (state.userData.reading.completed[key]) delete state.userData.reading.completed[key];
+        else state.userData.reading.completed[key] = BibleEngine.formatLocalDate(new Date());
+        saveState();
+        renderPlan();
+        return;
+      }
+      const allBtn = e.target.closest("[data-book-all-done]");
+      if (allBtn) {
+        const bIdx = Number(allBtn.dataset.bookAllDone);
+        const book = state.books[bIdx];
+        const today = BibleEngine.formatLocalDate(new Date());
+        let doneCnt = 0;
+        for (let ch = 1; ch <= book.c; ch++) {
+          if (state.userData.reading.completed[`${bIdx}-${ch}`]) doneCnt++;
+        }
+        const markDone = doneCnt < book.c;
+        for (let ch = 1; ch <= book.c; ch++) {
+          const k = `${bIdx}-${ch}`;
+          if (markDone) state.userData.reading.completed[k] = state.userData.reading.completed[k] || today;
+          else delete state.userData.reading.completed[k];
+        }
+        saveState(markDone ? `${book.n} 전체 완료` : `${book.n} 체크 해제됨`);
+        renderPlan();
+      }
+    });
+
+    // Search events
+    $("searchForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      $("searchInput").blur();
+      runSearch($("searchInput").value);
+    });
+    $("quickSearchChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-q]");
+      if (!btn) return;
+      $("searchInput").value = btn.dataset.q;
+      runSearch(btn.dataset.q);
+    });
+    $("searchScopeChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-scope]");
+      if (!btn) return;
+      state.searchScope = btn.dataset.scope;
+      document.querySelectorAll("#searchScopeChips .chip").forEach((c) => {
+        c.classList.toggle("active", c === btn);
+      });
+      if ($("searchInput").value.trim()) runSearch($("searchInput").value);
+    });
+    $("searchCompareToggle").addEventListener("click", () => {
+      state.searchShowCompare = !state.searchShowCompare;
+      updateSearchScopeLabels();
+      renderSearchResults();
+    });
+    $("searchResults").addEventListener("click", (e) => {
+      const jump = e.target.closest("[data-search-jump]");
+      if (jump) {
+        const item = state.lastSearch.items[Number(jump.dataset.searchJump)];
+        if (item) {
+          switchNav("reader");
+          loadChapter(item.b, item.c, item.v);
+        }
+        return;
+      }
+      const saveBtn = e.target.closest("[data-search-save]");
+      if (saveBtn) {
+        const item = state.lastSearch.items[Number(saveBtn.dataset.searchSave)];
+        if (item) {
+          openVerseSheet({
+            id: item.id,
+            b: item.b,
+            c: item.c,
+            v: item.v,
+            ref: item.ref,
+            version: item.version,
+            fullText: item.text,
+            shortText: item.text,
+            compareVersion: item.compareVersion || "",
+            compareText: item.compareText || ""
+          });
+        }
+      }
+    });
+
+    // Notes tab events
+    $("notesSubTabs").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-sub]");
+      if (!btn) return;
+      state.notesSub = btn.dataset.sub;
+      state.notesFilter = "__all__";
+      renderNotes();
+    });
+    $("notesFilterRow").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-nfilter]");
+      if (!btn) return;
+      state.notesFilter = btn.dataset.nfilter;
+      renderNotes();
+    });
+
+    let delTimer = null;
+    $("notesList").addEventListener("click", (e) => {
+      const jump = e.target.closest("[data-jump-b]");
+      if (jump) {
+        switchNav("reader");
+        loadChapter(Number(jump.dataset.jumpB), Number(jump.dataset.jumpC), jump.dataset.jumpV);
+        return;
+      }
+      const fav = e.target.closest("[data-fav-id]");
+      if (fav) {
+        const target = state.userData.verses.find((v) => v.id === fav.dataset.favId);
+        if (target) {
+          target.favorite = !target.favorite;
+          saveState();
+          renderNotes();
+        }
+        return;
+      }
+      const editV = e.target.closest("[data-edit-verse]");
+      if (editV) {
+        const v = state.userData.verses.find((x) => x.id === editV.dataset.editVerse);
+        if (v) openVerseSheet(v);
+        return;
+      }
+      const delV = e.target.closest("[data-del-verse]");
+      if (delV) {
+        const id = delV.dataset.delVerse;
+        if (state.deleteConfirmId === id) {
+          state.deleteConfirmId = null;
+          state.userData.verses = state.userData.verses.filter((x) => x.id !== id);
+          saveState("말씀이 삭제되었습니다");
+          renderNotes();
+        } else {
+          state.deleteConfirmId = id;
+          renderNotes();
+          clearTimeout(delTimer);
+          delTimer = setTimeout(() => { state.deleteConfirmId = null; renderNotes(); }, 3000);
+        }
+        return;
+      }
+      const delHl = e.target.closest("[data-del-hl]");
+      if (delHl) {
+        delete state.userData.highlights[delHl.dataset.delHl];
+        saveState("형광펜 해제됨");
+        renderNotes();
+        return;
+      }
+      const editMemo = e.target.closest("[data-edit-memo]");
+      if (editMemo) {
+        openNoteSheet(editMemo.dataset.editMemo);
+      }
+    });
+
+    // Note sheet events
+    $("noteCloseBtn").addEventListener("click", closeNoteSheet);
+    $("noteCancelBtn").addEventListener("click", closeNoteSheet);
+    $("noteSheet").addEventListener("click", (e) => {
+      if (e.target.id === "noteSheet") closeNoteSheet();
+    });
+    $("noteSaveBtn").addEventListener("click", () => {
+      const key = state.editingNoteKey;
+      if (!key) return;
+      const text = $("noteTextarea").value.trim();
+      if (!text) {
+        delete state.userData.notes[key];
+      } else {
+        const [bStr, cStr, vStr] = key.split("-");
+        const book = state.books[Number(bStr)] || BibleEngine.DEFAULT_BOOKS_META[0];
+        state.userData.notes[key] = {
+          ref: `${book.n} ${cStr}:${vStr}`,
+          text,
+          updatedAt: new Date().toISOString()
+        };
+      }
+      closeNoteSheet();
+      renderChapter();
+      if (state.activeNav === "notes") renderNotes();
+      saveState("묵상 메모 저장됨");
+    });
+    $("noteDeleteBtn").addEventListener("click", () => {
+      if (state.editingNoteKey) {
+        delete state.userData.notes[state.editingNoteKey];
+        closeNoteSheet();
+        renderChapter();
+        if (state.activeNav === "notes") renderNotes();
+        saveState("묵상 메모 삭제됨");
+      }
+    });
+
+    // Verse sheet events
+    $("verseCancelBtn").addEventListener("click", closeVerseSheet);
+    $("verseSheet").addEventListener("click", (e) => {
+      if (e.target.id === "verseSheet") closeVerseSheet();
+    });
+    $("verseSheetStar").addEventListener("click", () => {
+      state.editingVerse.favorite = !state.editingVerse.favorite;
+      renderVerseSheet();
+    });
+    $("verseShortText").addEventListener("input", () => {
+      state.editingVerse.shortText = $("verseShortText").value;
+      updateVerseCharStatus();
+    });
+    $("verseResetBtn").addEventListener("click", () => {
+      state.editingVerse.shortText = state.editingVerse.fullText;
+      $("verseShortText").value = state.editingVerse.fullText;
+      updateVerseCharStatus();
+    });
+    $("verseCatChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-vcat]");
+      if (!btn) return;
+      const c = btn.dataset.vcat;
+      const arr = state.editingVerse.categories;
+      const idx = arr.indexOf(c);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(c);
+      btn.classList.toggle("active", idx < 0);
+    });
+    $("verseSlotChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-vslot]");
+      if (!btn) return;
+      const s = btn.dataset.vslot;
+      const arr = state.editingVerse.timeSlots;
+      const idx = arr.indexOf(s);
+      if (idx >= 0) arr.splice(idx, 1);
+      else arr.push(s);
+      btn.classList.toggle("active", idx < 0);
+    });
+    $("verseSaveBtn").addEventListener("click", () => {
+      const ed = state.editingVerse;
+      const shortText = $("verseShortText").value.trim();
+      if (!shortText) {
+        showToast("위젯 문구를 입력해 주세요");
+        return;
+      }
+      ed.shortText = shortText;
+      const list = state.userData.verses;
+      const idx = list.findIndex((x) => x.id === ed.id || (x.ref === ed.ref && (!x.version || x.version === ed.version)));
+      if (idx >= 0) list[idx] = { ...list[idx], ...ed };
+      else list.unshift(ed);
+      closeVerseSheet();
+      renderChapter();
+      if (state.activeNav === "notes") renderNotes();
+      saveState(`${ed.ref} 내 말씀에 저장됨`);
+    });
+
+    // Widget tab events
+    $("widgetModeGrid").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-wmode]");
+      if (!btn) return;
+      state.userData.config.widgetMode = btn.dataset.wmode;
+      saveState("위젯 모드 변경됨");
+      renderWidgetTab();
+    });
+    $("widgetActiveCatChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-wcat]");
+      if (!btn) return;
+      state.userData.config.activeCategory = btn.dataset.wcat;
+      saveState();
+      renderWidgetTab();
+    });
+    $("toggleWidgetCompare").addEventListener("click", () => {
+      state.userData.config.widgetShowCompare = !state.userData.config.widgetShowCompare;
+      saveState();
+      renderWidgetTab();
+    });
+    $("toggleWidgetProgress").addEventListener("click", () => {
+      state.userData.config.widgetShowProgress = !state.userData.config.widgetShowProgress;
+      saveState();
+      renderWidgetTab();
+    });
+    $("widgetIntervalChips").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-wint]");
+      if (!btn) return;
+      state.userData.config.refreshMinutes = Number(btn.dataset.wint);
+      saveState();
+      renderWidgetTab();
+    });
+    $("addCatBtn").addEventListener("click", () => {
+      const name = $("newCatInput").value.trim();
+      if (!name) return;
+      if (!state.userData.config.categories.includes(name)) {
+        state.userData.config.categories.push(name);
+        $("newCatInput").value = "";
+        saveState(`"${name}" 카테고리 추가됨`);
+        renderWidgetTab();
+      }
+    });
+    $("catManageRow").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-del-cat]");
+      if (!btn) return;
+      const name = btn.dataset.delCat;
+      state.userData.config.categories = state.userData.config.categories.filter((c) => c !== name);
+      for (const v of state.userData.verses) {
+        if (Array.isArray(v.categories)) v.categories = v.categories.filter((c) => c !== name);
+      }
+      saveState(`"${name}" 삭제됨`);
+      renderWidgetTab();
+    });
+
+    $("savePwaUrlBtn").addEventListener("click", () => {
+      state.userData.config.pwaUrl = $("pwaUrlInput").value.trim();
+      saveState("PWA 주소가 저장되었습니다");
+    });
+
+    // Supabase Cloud Sync events
+    $("genSyncKeyBtn").addEventListener("click", () => {
+      if (!window.ReadBibleCloud) return;
+      $("cloudSyncKeyInput").value = ReadBibleCloud.generateSyncKey();
+      showToast("동기화 코드가 생성되었습니다");
+    });
+
+    $("cloudConnectBtn").addEventListener("click", async () => {
+      if (!window.ReadBibleCloud) return;
+      try {
+        const cfg = ReadBibleCloud.saveConfig({
+          url: $("cloudUrlInput").value,
+          anonKey: $("cloudKeyInput").value,
+          syncKey: $("cloudSyncKeyInput").value
+        });
+        showToast("Supabase 연결 중...");
+        await syncWithCloud({ cfg, silent: false });
+      } catch (err) {
+        showToast(err.message || "연결 실패");
+      }
+    });
+
+    $("cloudSyncNowBtn").addEventListener("click", async () => {
+      await syncWithCloud({ silent: false });
+    });
+
+    $("cloudCopyLinkBtn").addEventListener("click", async () => {
+      if (!window.ReadBibleCloud) return;
+      const link = ReadBibleCloud.buildMagicLink();
+      if (!link) return;
+      try {
+        await navigator.clipboard.writeText(link);
+        showToast("다른 기기 연결 링크 복사됨");
+      } catch {
+        prompt("아래 링크를 복사해 아이폰 Safari로 열어주세요:", link);
+      }
+    });
+
+    $("cloudExportScriptableBtn").addEventListener("click", () => {
+      if (!window.ReadBibleCloud) return;
+      try {
+        const json = ReadBibleCloud.exportScriptableConfigJson();
+        const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "bible-cloud.json";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+        showToast("bible-cloud.json 저장됨 (Scriptable/BibleApp 폴더에 넣기)");
+      } catch (err) {
+        showToast(err.message);
+      }
+    });
+
+    $("cloudDisconnectBtn").addEventListener("click", () => {
+      if (!window.ReadBibleCloud) return;
+      ReadBibleCloud.clearConfig();
+      $("cloudSyncKeyInput").value = "";
+      lastCloudSyncTime = "";
+      renderCloudSyncUI();
+      showToast("클라우드 연결이 해제되었습니다");
+    });
+
+    window.addEventListener("online", () => {
+      renderCloudSyncUI();
+      if (window.ReadBibleCloud && ReadBibleCloud.loadConfig()) {
+        if (ReadBibleCloud.isDirty()) scheduleCloudPush();
+        else syncWithCloud({ silent: true });
+      }
+    });
+    window.addEventListener("offline", () => renderCloudSyncUI());
+
+    // Onboarding multi-file bible import inside reader
+    $("verseList").addEventListener("change", async (e) => {
+      if (e.target.id === "onboardingBibleInput" && e.target.files && e.target.files.length) {
+        await importBibleFiles(e.target.files);
+        e.target.value = "";
+      }
+    });
+
+    // Offline Bibles Card dynamic events (Cache all / Upload / Delete)
+    $("offlineBiblesCard").addEventListener("click", async (e) => {
+      if (e.target.id === "cacheAllOfflineBtn") {
+        const btn = e.target;
+        btn.disabled = true;
+        btn.textContent = "오프라인 저장 중...";
+        try {
+          await backend.cacheAllOffline((done, total, label) => {
+            btn.textContent = `저장 중 (${done}/${total}) ${label}`;
+          });
+          updateOfflineBadge();
+          renderWidgetTab();
+          showToast("모든 역본이 오프라인 저장되었습니다!");
+        } catch (err) {
+          showToast(err.message || "오프라인 저장 실패");
+          btn.disabled = false;
+          btn.textContent = "전체 역본 오프라인 저장";
+        }
+        return;
+      }
+      const delBible = e.target.closest("[data-del-bible]");
+      if (delBible && backend.deleteCustomBible) {
+        await backend.deleteCustomBible(delBible.dataset.delBible);
+        const boot = backend.getBootstrapState();
+        state.bibles = boot.bibles;
+        state.userData = boot.userData;
+        renderVersionControls();
+        renderWidgetTab();
+        showToast("역본이 삭제되었습니다");
+      }
+    });
+
+    $("offlineBiblesCard").addEventListener("change", async (e) => {
+      if (e.target.id === "uploadBibleInput" && e.target.files && e.target.files.length) {
+        await importBibleFiles(e.target.files);
+        e.target.value = "";
+      }
+    });
+
+    // Export / Import my_verses.json
+    $("exportDataBtn").addEventListener("click", () => {
+      const json = backend.exportUserDataJson();
+      const blob = new Blob([json], { type: "application/json;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "my_verses.json";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      showToast("my_verses.json 다운로드됨");
+    });
+
+    $("importDataInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const text = await file.text();
+        const boot = await backend.importUserData(text);
+        state.userData = boot.userData;
+        applyPrefs();
+        renderVersionControls();
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+        renderWidgetTab();
+        showToast("백업 데이터를 복원했습니다");
+      } catch {
+        showToast("올바른 JSON 백업 파일이 아닙니다");
+      }
+      e.target.value = "";
+    });
+  }
+
+  async function handleVersionChange(role, newKey) {
+    const cfg = state.userData.config;
+    const norm = BibleEngine.normalizeKey(newKey);
+    if (role === "primary") {
+      if (norm === cfg.compareBibleKey) {
+        cfg.compareBibleKey = cfg.activeBibleKey;
+      }
+      cfg.activeBibleKey = norm;
+    } else {
+      if (norm === cfg.activeBibleKey) {
+        cfg.activeBibleKey = cfg.compareBibleKey;
+      }
+      cfg.compareBibleKey = norm;
+    }
+    renderVersionControls();
+    await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+    updateOfflineBadge();
+  }
+
+  // --- Bootstrap ---
+  async function init() {
+    if (ReadBibleStorage.isScriptableEnv()) {
+      document.body.classList.add("scriptable-env");
+    } else if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    }
+
+    bindEvents();
+
+    try {
+      const boot = await backend.init();
+      state.env = boot.env;
+      state.bibles = boot.bibles || [];
+      state.books = boot.books || BibleEngine.DEFAULT_BOOKS_META;
+      state.userData = boot.userData;
+      if (backend.loadCustomFonts) {
+        state.customFonts = await backend.loadCustomFonts();
+      }
+
+      applyPrefs();
+      renderVersionControls();
+      updateOfflineBadge();
+      updateSearchScopeLabels();
+
+      // Check URL hash Magic Sync Link (#sync=...) or deep link (#read/18/23)
+      const hash = location.hash || "";
+      const magicCfg = (state.env === "pwa" && window.ReadBibleCloud)
+        ? ReadBibleCloud.parseMagicLinkHash(hash)
+        : null;
+      if (magicCfg) {
+        ReadBibleCloud.saveConfig(magicCfg);
+        history.replaceState(null, "", location.pathname + location.search);
+        await syncWithCloud({ cfg: magicCfg, forcePull: true, silent: false });
+      } else {
+        const readMatch = hash.match(/^#read\/(\d+)\/(\d+)(?:\/(\d+))?/);
+        if (readMatch) {
+          await loadChapter(Number(readMatch[1]), Number(readMatch[2]), readMatch[3] ? Number(readMatch[3]) : null);
+        } else {
+          const cur = state.userData.reading.current || { b: 0, c: 1 };
+          await loadChapter(cur.b, cur.c);
+        }
+        // Background silent cloud pull if already configured & online
+        if (state.env === "pwa" && window.ReadBibleCloud && ReadBibleCloud.loadConfig() && navigator.onLine) {
+          syncWithCloud({ silent: true });
+        }
+      }
+
+      // Background offline pre-cache in PWA mode so zero mobile data is needed later
+      if (state.env === "pwa") {
+        setTimeout(() => {
+          backend.cacheAllOffline().then(() => updateOfflineBadge()).catch(() => {});
+        }, 1200);
+      }
+    } catch (err) {
+      console.error(err);
+      $("verseList").innerHTML = `<div class="empty">성경 데이터를 불러오지 못했습니다.<br/><small>${esc(err.message)}</small></div>`;
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", init);
+})();

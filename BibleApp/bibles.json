@@ -1,0 +1,14 @@
+[
+  {
+    "key": "root:bible.json",
+    "label": "개역개정",
+    "shortLabel": "개역개정",
+    "path": "BibleApp/bible.json"
+  },
+  {
+    "key": "bibles:킹제임스흠정역.json",
+    "label": "킹제임스흠정역",
+    "shortLabel": "흠정역",
+    "path": "BibleApp/bibles/킹제임스흠정역.json"
+  }
+]

@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="paper" data-font="sans" data-scroll-motion="on">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#E5E7EB" id="metaThemeColor" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="ReadBible" />
+  <title>ReadBible · 두 역본 성경 통독</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./icon.svg" type="image/svg+xml" />
+  <link rel="icon" href="./icons/icon-192.png" sizes="192x192" type="image/png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/icon-180.png" />
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body>
+  <div class="reading-progress-bar" id="readingProgressBar" aria-hidden="true"></div>
+
+  <!-- Minimal Transparent Header Bar (DESIGN.md) -->
+  <header class="topbar" id="topbar">
+    <div id="topbarReader">
+      <div class="topbar-inner">
+        <button class="wordmark-btn" id="wordmarkHomeBtn" type="button" title="성경 통독">
+          <span class="sapphire-mark" aria-hidden="true"></span>
+          <span>readbible</span>
+        </button>
+
+        <div class="topbar-right">
+          <button class="status-badge" id="bookPickerBtn" type="button">
+            <span class="status-badge-done hidden" id="currentChapterDoneMark" aria-label="읽기 완료"></span>
+            <span class="status-badge-text" id="currentChapterTitle">창세기 1장</span>
+            <span style="color:var(--ink-graphite);font-size:11px;">▾</span>
+          </button>
+          <button class="text-link-btn" id="compareToggleBtn" type="button" title="두 역본 대조 켜기/끄기">대조</button>
+          <button class="text-link-btn" id="focusModeBtn" type="button" title="스크롤 포커스 모드 열기"><span class="focus-btn-dot hidden" id="focusBtnDot"></span>포커스</button>
+          <button class="text-link-btn" id="displaySettingsBtn" type="button" title="읽기 설정">Aa</button>
+        </div>
+      </div>
+
+      <!-- Quiet Dual-Translation Selector Row -->
+      <div class="compare-bar hidden" id="compareBar">
+        <div class="compare-pair">
+          <select class="ver-select" id="primaryVersionSelect" aria-label="주 역본"></select>
+          <button class="swap-btn" id="swapVersionsBtn" type="button" title="두 역본 위치 바꾸기">⇄</button>
+          <select class="ver-select secondary" id="compareVersionSelect" aria-label="비교 역본"></select>
+        </div>
+        <div class="layout-seg" id="compareLayoutSeg">
+          <button type="button" data-layout="stacked" class="active">상하</button>
+          <button type="button" data-layout="side">좌우</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Minimal Non-Reader Header -->
+    <div class="topbar-inner hidden" id="topbarOther">
+      <button class="wordmark-btn" id="wordmarkOtherBtn" type="button">
+        <span class="sapphire-mark" aria-hidden="true"></span>
+        <span>readbible</span>
+      </button>
+      <div class="topbar-right">
+        <span class="status-badge" id="offlineBadge">
+          <span class="sapphire-mark sm" aria-hidden="true"></span>
+          <span id="offlineBadgeText">오프라인 준비</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- TAB 1: 성경 읽기 (Reader) -->
+  <main class="main" id="view-reader">
+    <section class="page-hero">
+      <h1 class="page-headline">
+        <span id="chapterHeadingTitle">창세기 1장</span>
+        <span class="sapphire-mark lg" aria-hidden="true"></span>
+      </h1>
+      <p class="page-lead" id="chapterVerMeta">개역개정 · 킹제임스흠정역 대조</p>
+    </section>
+
+    <div class="side-header hidden" id="sideHeader">
+      <span id="sideColPrimary">개역개정</span>
+      <span id="sideColCompare">킹제임스흠정역</span>
+    </div>
+
+    <div class="verse-list" id="verseList">
+      <div class="empty">성경 본문을 불러오는 중...</div>
+    </div>
+
+    <div class="chapter-footer">
+      <button class="btn btn-quiet" id="prevChapterBtn" type="button">← 이전 장</button>
+      <button class="btn btn-complete" id="toggleCompleteBtn" type="button">이 장 읽기 완료</button>
+      <button class="btn btn-quiet" id="nextChapterBtn" type="button">다음 장 →</button>
+    </div>
+  </main>
+
+  <!-- TAB 2: 성경 통독표 -->
+  <main class="main hidden" id="view-plan">
+    <section class="page-hero">
+      <h1 class="page-headline">성경 통독표<span class="sapphire-mark lg" aria-hidden="true"></span></h1>
+      <p class="page-lead">66권 1,189장의 통독 진도를 기록하고 이어 읽습니다.</p>
+    </section>
+
+    <div class="card" id="planSummaryCard"></div>
+    <div class="resume-row" id="planResumeRow"></div>
+    <div class="chip-row" id="planFilterChips">
+      <button class="chip active" data-plan-filter="all" type="button">전체 66권</button>
+      <button class="chip" data-plan-filter="OT" type="button">구약 39권</button>
+      <button class="chip" data-plan-filter="NT" type="button">신약 27권</button>
+      <button class="chip" data-plan-filter="unread" type="button">미완료만</button>
+    </div>
+    <div id="planBookList"></div>
+  </main>
+
+  <!-- TAB 3: 검색 -->
+  <main class="main hidden" id="view-search">
+    <section class="page-hero">
+      <h1 class="page-headline">말씀 검색<span class="sapphire-mark lg" aria-hidden="true"></span></h1>
+      <p class="page-lead">장절, 범위, 단어로 두 역본을 즉시 대조해 찾습니다.</p>
+    </section>
+
+    <form class="search-form" id="searchForm">
+      <input class="input" id="searchInput" type="search" placeholder="시편 23, 요 3:16-18, 평안, 시편 목자" autocomplete="off" />
+      <button class="btn btn-primary" type="submit">검색</button>
+    </form>
+    <div class="search-controls">
+      <div class="chip-row" style="margin:0;" id="searchScopeChips">
+        <button class="chip active" data-scope="primary" type="button" id="scopePrimaryBtn">주 역본</button>
+        <button class="chip" data-scope="compare" type="button" id="scopeCompareBtn">비교 역본</button>
+        <button class="chip" data-scope="both" type="button">두 역본 함께</button>
+      </div>
+      <button class="text-link-btn active" id="searchCompareToggle" type="button">대조 표시: ON</button>
+    </div>
+    <div class="chip-row" id="quickSearchChips">
+      <button class="chip" data-q="시편 23" type="button">시편 23</button>
+      <button class="chip" data-q="빌 4:13" type="button">빌 4:13</button>
+      <button class="chip" data-q="마 17:20-22" type="button">마 17:20-22</button>
+      <button class="chip" data-q="평안" type="button">평안</button>
+      <button class="chip" data-q="사랑" type="button">사랑</button>
+    </div>
+    <div class="info-line" id="searchInfo">장절(시편 23:1), 범위(요 3:16-18), 단어(평안)로 바로 검색할 수 있습니다.</div>
+    <div id="searchResults"></div>
+  </main>
+
+  <!-- TAB 4: 내 기록 -->
+  <main class="main hidden" id="view-notes">
+    <section class="page-hero">
+      <h1 class="page-headline">내 기록<span class="sapphire-mark lg" aria-hidden="true"></span></h1>
+      <p class="page-lead">저장한 말씀, 형광펜 구절, 묵상 메모를 모아봅니다.</p>
+    </section>
+
+    <div class="seg-tabs" id="notesSubTabs">
+      <button class="active" data-sub="verses" type="button">내 말씀 (<span id="countVerses">0</span>)</button>
+      <button data-sub="highlights" type="button">형광펜 (<span id="countHighlights">0</span>)</button>
+      <button data-sub="memos" type="button">묵상 메모 (<span id="countMemos">0</span>)</button>
+    </div>
+    <div id="notesFilterRow" class="chip-row"></div>
+    <div id="notesList"></div>
+  </main>
+
+  <!-- TAB 5: 위젯 · 오프라인 -->
+  <main class="main hidden" id="view-widget">
+    <section class="page-hero">
+      <h1 class="page-headline">위젯 · 오프라인<span class="sapphire-mark lg" aria-hidden="true"></span></h1>
+      <p class="page-lead">홈 화면 위젯과 기기 오프라인 역본을 관리합니다.</p>
+    </section>
+
+    <div class="section-label" style="margin-top:0;">iOS 홈 화면 위젯 미리보기</div>
+    <div id="widgetPreviewArea"></div>
+
+    <div class="section-label">위젯 표시 모드</div>
+    <div class="mode-grid" id="widgetModeGrid"></div>
+
+    <div id="widgetActiveCatWrap" class="hidden">
+      <div class="section-label">위젯에 띄울 카테고리</div>
+      <div class="chip-row" id="widgetActiveCatChips"></div>
+    </div>
+
+    <div class="section-label">위젯 표시 옵션</div>
+    <div class="card" style="padding:6px 20px;">
+      <div class="toggle-row">
+        <div>
+          <div style="font-weight:500;font-size:15px;">위젯에 두 역본 함께 표시</div>
+          <div style="font-size:13px;color:var(--ink-muted);">홈 화면 Medium/Large 위젯에 비교 역본을 함께 표시</div>
+        </div>
+        <button class="switch" id="toggleWidgetCompare" type="button" aria-label="위젯 대조 표시"></button>
+      </div>
+      <div class="toggle-row">
+        <div>
+          <div style="font-weight:500;font-size:15px;">통독 진도율 함께 표시</div>
+          <div style="font-size:13px;color:var(--ink-muted);">위젯 하단에 통독 %와 이어 읽을 장 표시</div>
+        </div>
+        <button class="switch" id="toggleWidgetProgress" type="button" aria-label="위젯 진도율 표시"></button>
+      </div>
+    </div>
+
+    <div class="section-label">구절 변경 주기</div>
+    <div class="chip-row" id="widgetIntervalChips"></div>
+
+    <div class="section-label">카테고리 관리</div>
+    <div class="chip-row" id="catManageRow"></div>
+    <div class="search-form">
+      <input class="input" id="newCatInput" type="text" placeholder="새 카테고리 (예: 출근길, 기도)" />
+      <button class="btn" id="addCatBtn" type="button">추가</button>
+    </div>
+
+    <div class="section-label">완전 오프라인 역본 관리</div>
+    <div class="card" id="offlineBiblesCard"></div>
+
+    <div class="section-label">클라우드 동기화 (Supabase · 무료)</div>
+    <div class="card" id="cloudSyncCard">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+        <div style="display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:15px;">
+          <span class="sapphire-mark sm hidden" id="cloudStatusDot" aria-hidden="true"></span>
+          <span id="cloudStatusText">미연결 (로컬 오프라인 모드)</span>
+        </div>
+        <span id="cloudLastSync" style="font-size:12px;color:var(--ink-muted);"></span>
+      </div>
+      <div style="font-size:13px;color:var(--ink-compare);line-height:1.6;margin-bottom:14px;">
+        통독표·형광펜·묵상 메모·내 말씀을 PC·아이폰 PWA·위젯 간 실시간 동기화합니다. 성경 본문 파일은 기기에만 보관되며, 오프라인일 때는 자동으로 대기 후 연결 시 반영됩니다.
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;">
+        <input class="input" id="cloudUrlInput" type="url" placeholder="Supabase Project URL" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+        <input class="input" id="cloudKeyInput" type="text" placeholder="Publishable / Anon Key" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+        <div style="display:flex;gap:6px;">
+          <input class="input" id="cloudSyncKeyInput" type="text" placeholder="내 통독 동기화 코드 (8자 이상)" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+          <button class="btn btn-sm" id="genSyncKeyBtn" type="button" style="background:var(--bg);white-space:nowrap;">자동 생성</button>
+        </div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
+        <button class="btn btn-primary btn-sm" id="cloudConnectBtn" type="button">연결 및 동기화</button>
+        <button class="btn btn-sm hidden" id="cloudSyncNowBtn" type="button" style="background:var(--bg);">지금 동기화</button>
+        <button class="btn btn-sm hidden" id="cloudCopyLinkBtn" type="button" style="background:var(--bg);">다른 기기 연결 링크 복사</button>
+        <button class="btn btn-sm hidden" id="cloudExportScriptableBtn" type="button" style="background:var(--bg);">Scriptable 설정(bible-cloud.json) 저장</button>
+        <button class="btn btn-danger btn-sm hidden" id="cloudDisconnectBtn" type="button">연결 해제</button>
+      </div>
+    </div>
+
+    <div class="section-label">로컬 백업 · Scriptable 수동 동기화</div>
+    <div class="card">
+      <div style="font-size:14px;color:var(--ink-compare);line-height:1.65;margin-bottom:14px;">
+        내 말씀·형광펜·묵상 메모·통독표를 <code>my_verses.json</code>으로 저장해 <b>iCloud Drive → Scriptable → BibleApp</b>에 넣으면 iOS 홈/잠금화면 위젯과 그대로 연동됩니다.
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="exportDataBtn" type="button">my_verses.json 내보내기</button>
+        <label class="btn btn-sm" style="background:var(--bg);cursor:pointer;">
+          백업 파일 불러오기
+          <input type="file" id="importDataInput" accept=".json" class="hidden" />
+        </label>
+      </div>
+      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline);">
+        <div style="font-size:13px;color:var(--ink-muted);margin-bottom:8px;">(선택) PWA 주소 — Scriptable 위젯에서 바로 이 웹앱 열기용</div>
+        <div style="display:flex;gap:8px;">
+          <input class="input" id="pwaUrlInput" type="url" placeholder="https://내아이디.github.io/ReadBible/" style="background:var(--bg);padding:8px 14px;font-size:14px;" />
+          <button class="btn btn-sm" id="savePwaUrlBtn" type="button" style="background:var(--bg);">저장</button>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Non-Blocking Live Focus Mode Customizer Drawer -->
+  <div class="focus-drawer hidden" id="focusDrawer">
+    <div class="focus-drawer-head">
+      <div class="focus-drawer-title">
+        <span class="sapphire-mark sm" aria-hidden="true"></span>
+        <span>스크롤 포커스 모드</span>
+      </div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="switch on" id="focusModeSwitch" type="button" aria-label="포커스 모드 켜기/끄기"></button>
+        <button class="text-link-btn" id="focusDrawerCloseBtn" type="button">닫기</button>
+      </div>
+    </div>
+
+    <div class="focus-presets" id="focusPresets">
+      <button type="button" data-preset="calm">잔잔하게</button>
+      <button type="button" data-preset="reboot" class="active">리부트</button>
+      <button type="button" data-preset="vivid">역동적으로</button>
+    </div>
+
+    <div class="focus-sliders" id="focusSlidersWrap">
+      <div class="slider-row">
+        <div class="slider-meta">
+          <span>전환 속도</span>
+          <span id="focusSpeedVal">5 · 보통</span>
+        </div>
+        <input type="range" id="focusSpeedRange" min="1" max="10" step="1" value="5" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta">
+          <span>색상 대비</span>
+          <span id="focusContrastVal">6 · 선명</span>
+        </div>
+        <input type="range" id="focusContrastRange" min="1" max="10" step="1" value="6" />
+      </div>
+      <div class="slider-row">
+        <div class="slider-meta">
+          <span>포커스 세기</span>
+          <span id="focusIntensityVal">5 · 균형</span>
+        </div>
+        <input type="range" id="focusIntensityRange" min="1" max="10" step="1" value="5" />
+      </div>
+    </div>
+
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;">
+      <span style="font-size:12px;color:var(--ink-muted);">창을 연 채로 위 본문을 스크롤하며 실시간 조절</span>
+      <button class="text-link-btn" id="focusResetBtn" type="button" style="font-size:12.5px;">초기화</button>
+    </div>
+  </div>
+
+  <!-- Floating Verse Selection Dock -->
+  <div class="selection-dock hidden" id="selectionDock">
+    <div class="dock-top">
+      <span class="dock-ref" id="dockRef">창세기 1:1</span>
+      <div class="hl-swatches">
+        <button class="hl-dot" data-hl="yellow" type="button" title="노랑 형광펜"></button>
+        <button class="hl-dot" data-hl="green" type="button" title="초록 형광펜"></button>
+        <button class="hl-dot" data-hl="blue" type="button" title="하늘 형광펜"></button>
+        <button class="hl-dot" data-hl="pink" type="button" title="분홍 형광펜"></button>
+        <button class="hl-dot" data-hl="purple" type="button" title="보라 형광펜"></button>
+        <button class="hl-dot" data-hl="clear" type="button" title="형광펜 지우기">✕</button>
+      </div>
+    </div>
+    <div class="dock-actions">
+      <button class="btn btn-sm" id="dockNoteBtn" type="button" style="background:var(--bg);">묵상 메모</button>
+      <button class="btn btn-sm btn-primary" id="dockSaveVerseBtn" type="button">위젯 담기</button>
+      <button class="btn btn-sm" id="dockCopyBtn" type="button" style="background:var(--bg);">복사</button>
+    </div>
+  </div>
+
+  <!-- Quiet Minimal Bottom Navigation -->
+  <nav class="bottom-nav" aria-label="메인 메뉴">
+    <div class="bottom-nav-inner">
+      <button class="nav-item active" data-nav="reader" type="button">
+        <svg viewBox="0 0 24 24"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22V5.5z"/></svg>
+        <span>읽기</span>
+      </button>
+      <button class="nav-item" data-nav="plan" type="button">
+        <svg viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>통독표</span>
+      </button>
+      <button class="nav-item" data-nav="search" type="button">
+        <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+        <span>검색</span>
+      </button>
+      <button class="nav-item" data-nav="notes" type="button">
+        <svg viewBox="0 0 24 24"><path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/></svg>
+        <span>내 기록</span>
+      </button>
+      <button class="nav-item" data-nav="widget" type="button">
+        <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="18" height="8" rx="2"/></svg>
+        <span>위젯</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Sheet: Book & Chapter Picker -->
+  <div class="sheet-backdrop hidden" id="pickerSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title" id="pickerTitle">성경 권·장 선택</div>
+        <button class="text-link-btn" id="pickerCloseBtn" type="button">닫기</button>
+      </div>
+      <div class="seg-tabs" id="pickerTestamentTabs">
+        <button class="active" data-testament="OT" type="button">구약 39권</button>
+        <button data-testament="NT" type="button">신약 27권</button>
+      </div>
+      <div id="pickerBooksGrid" class="picker-books"></div>
+      <div id="pickerChaptersWrap" class="hidden">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+          <button class="text-link-btn" id="pickerBackBooksBtn" type="button">← 책 목록</button>
+          <span id="pickerSelectedBookName" style="font-weight:500;font-size:15px;"></span>
+        </div>
+        <div id="pickerChaptersGrid" class="ch-grid"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet: Display & Translation Settings -->
+  <div class="sheet-backdrop hidden" id="displaySheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">읽기 화면 · 역본 설정</div>
+        <button class="text-link-btn" id="displayCloseBtn" type="button">닫기</button>
+      </div>
+
+      <div class="section-label" style="margin-top:0;">테마</div>
+      <div class="theme-grid" id="themeSelector">
+        <button class="theme-opt" data-set-theme="paper" type="button">페이퍼 그레이</button>
+        <button class="theme-opt" data-set-theme="sepia" type="button">크림 페이퍼</button>
+        <button class="theme-opt" data-set-theme="dark" type="button">모노 다크</button>
+      </div>
+
+      <div class="section-label">서체</div>
+      <div class="theme-grid" style="grid-template-columns:1fr 1fr;" id="fontSelector">
+        <button class="btn" data-set-font="ridi" type="button" style="background:var(--bg);font-family:var(--font-ridi);">리디바탕</button>
+        <button class="btn" data-set-font="ny" type="button" style="background:var(--bg);font-family:var(--font-ny);">New York</button>
+        <button class="btn" data-set-font="sf" type="button" style="background:var(--bg);font-family:var(--font-sf);">San Francisco</button>
+        <button class="btn" data-set-font="sans" type="button" style="background:var(--bg);font-family:var(--font-inter);">Inter (기본)</button>
+      </div>
+      <div id="customFontsRow" class="chip-row" style="margin-top:8px;margin-bottom:4px;"></div>
+      <div id="customFontUploadWrap" style="margin-top:6px;">
+        <label class="btn btn-sm" style="background:var(--bg);cursor:pointer;">
+          + 폰트 파일 추가 (.otf / .ttf / .woff2)
+          <input type="file" id="uploadFontInput" accept=".otf,.ttf,.woff2,.woff" multiple class="hidden" />
+        </label>
+      </div>
+
+      <div class="section-label">글자 크기 (<span id="fontSizeVal">16</span>px)</div>
+      <div style="display:flex;align-items:center;gap:10px;">
+        <button class="btn btn-sm" id="fontDecBtn" type="button" style="background:var(--bg);">가-</button>
+        <input type="range" id="fontSizeRange" min="14" max="24" step="1" value="16" style="flex:1;accent-color:#000000;" />
+        <button class="btn btn-sm" id="fontIncBtn" type="button" style="background:var(--bg);">가+</button>
+      </div>
+
+      <div class="section-label">줄 간격 (<span id="lineHeightVal">1.80</span>)</div>
+      <input type="range" id="lineHeightRange" min="1.5" max="2.1" step="0.05" value="1.80" style="width:100%;accent-color:#000000;" />
+
+      <div class="toggle-row" style="margin-top:14px;border-top:1px solid var(--hairline);border-bottom:1px solid var(--hairline);">
+        <div>
+          <div style="font-weight:500;font-size:14.5px;">스크롤 포커스 모드</div>
+          <div style="font-size:12.5px;color:var(--ink-muted);">속도·색상 대비·세기를 실시간으로 커스텀합니다</div>
+        </div>
+        <button class="btn btn-sm" id="openFocusFromDisplayBtn" type="button" style="background:var(--bg);">커스텀 →</button>
+      </div>
+
+      <div class="section-label">주 역본 선택</div>
+      <select class="input" id="sheetPrimaryVer" style="width:100%;background:var(--bg);"></select>
+
+      <div class="section-label">비교 역본 선택</div>
+      <select class="input" id="sheetCompareVer" style="width:100%;background:var(--bg);"></select>
+    </div>
+  </div>
+
+  <!-- Sheet: Meditation Note Editor -->
+  <div class="sheet-backdrop hidden" id="noteSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title" id="noteSheetTitle">묵상 메모</div>
+        <button class="text-link-btn" id="noteCloseBtn" type="button">닫기</button>
+      </div>
+      <div id="noteVersePreview" style="font-family:var(--reading-font);font-size:14px;color:var(--ink-compare);padding:12px 14px;background:var(--bg);border-radius:12px;margin-bottom:12px;line-height:1.65;"></div>
+      <textarea class="textarea" id="noteTextarea" placeholder="이 말씀을 읽으며 마음에 남은 묵상이나 기도를 적어보세요..."></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px;">
+        <button class="btn btn-danger btn-sm hidden" id="noteDeleteBtn" type="button">메모 삭제</button>
+        <div style="display:flex;gap:8px;margin-left:auto;">
+          <button class="btn btn-quiet" id="noteCancelBtn" type="button">취소</button>
+          <button class="btn btn-primary" id="noteSaveBtn" type="button">저장</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Sheet: Save/Edit Widget Verse -->
+  <div class="sheet-backdrop hidden" id="verseSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title" id="verseSheetTitle">시편 23:1</div>
+        <button class="star-btn" id="verseSheetStar" type="button" title="즐겨찾기">☆</button>
+      </div>
+
+      <div class="section-label" style="margin-top:0;">위젯 표시 문구 (길면 핵심만 다듬기)</div>
+      <textarea class="textarea" id="verseShortText"></textarea>
+      <div style="display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-top:6px;">
+        <span id="verseCharStatus">0자</span>
+        <button class="text-link-btn" id="verseResetBtn" type="button">원문 되돌리기</button>
+      </div>
+
+      <div id="verseComparePreviewWrap" class="hidden">
+        <div class="section-label">함께 저장될 비교 역본 문구</div>
+        <div id="verseComparePreview" style="font-size:14px;color:var(--ink-compare);background:var(--bg);padding:10px 14px;border-radius:12px;line-height:1.6;"></div>
+      </div>
+
+      <div class="section-label">카테고리</div>
+      <div class="chip-row" id="verseCatChips"></div>
+
+      <div class="section-label">노출 시간대</div>
+      <div class="chip-row" id="verseSlotChips"></div>
+
+      <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:20px;">
+        <button class="btn btn-quiet" id="verseCancelBtn" type="button">취소</button>
+        <button class="btn btn-primary" id="verseSaveBtn" type="button">내 말씀 저장</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script src="./js/bible-engine.js"></script>
+  <script src="./js/storage.js"></script>
+  <script src="./js/cloud-sync.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

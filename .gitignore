@@ -1,0 +1,12 @@
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 공개(Public) GitHub Pages 배포 시 저작권 성경 본문은 업로드하지 않도록 제외합니다.
+# 앱 실행 후 아이폰 파일 앱(iCloud Drive → Scriptable → BibleApp)에서 1회 선택하면
+# 기기 IndexedDB에 영구 오프라인 저장됩니다.
+# (비공개 호스팅/개인 서버에 성경 본문까지 함께 올릴 경우 아래 3줄을 주석 처리하세요.)
+BibleApp/bible.json
+BibleApp/bibles/*.json
+BibleApp/my_verses.json
