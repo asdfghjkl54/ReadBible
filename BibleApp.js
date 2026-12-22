@@ -544,6 +544,19 @@ async function handleAction(reqId, action, payload) {
         compareShort: compare ? compare.shortLabel : "",
         verses
       });
+    } else if (action === "getVerseAcrossBibles") {
+      const targetKeys = Array.isArray(payload.keys) && payload.keys.length
+        ? payload.keys
+        : availableBibles.map((x) => x.key);
+      const out = [];
+      for (const k of targetKeys) {
+        try {
+          const bObj = await loadBible(k);
+          const text = getVerseTextForRange(bObj, payload.b, payload.c, payload.vStart, payload.vEnd);
+          out.push({ key: bObj.key, label: bObj.label, shortLabel: bObj.shortLabel, text: text || "" });
+        } catch {}
+      }
+      await reply(reqId, out);
     } else if (action === "search") {
       const primary = await loadBible(payload.activeBibleKey || userData.config.activeBibleKey);
       const compare = payload.compareBibleKey ? await loadBible(payload.compareBibleKey) : null;

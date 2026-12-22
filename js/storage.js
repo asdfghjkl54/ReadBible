@@ -51,7 +51,10 @@
         current: { b: 0, c: 1, v: 1 },
         currentSnippet: null,
         completed: {},
-        dailyLog: {}
+        dailyLog: {},
+        history: [],
+        ribbons: { ot: null, nt: null, study: null },
+        plan: { id: "balanced1y", startDate: "" }
       },
       highlights: {},
       notes: {},
@@ -81,6 +84,9 @@
     if (!reading.current || typeof reading.current.b !== "number") reading.current = { b: 0, c: 1, v: 1 };
     if (!reading.completed || typeof reading.completed !== "object") reading.completed = {};
     if (!reading.dailyLog || typeof reading.dailyLog !== "object") reading.dailyLog = {};
+    if (!Array.isArray(reading.history)) reading.history = [];
+    reading.ribbons = Object.assign({ ot: null, nt: null, study: null }, reading.ribbons || {});
+    reading.plan = Object.assign({ id: "balanced1y", startDate: "" }, reading.plan || {});
 
     const highlights = (d.highlights && typeof d.highlights === "object") ? d.highlights : {};
     const notes = (d.notes && typeof d.notes === "object") ? d.notes : {};
@@ -636,6 +642,40 @@
       };
     }
 
+    async getVerseAcrossBibles(b, c, vStart, vEnd, keys = null) {
+      const targetKeys = Array.isArray(keys) && keys.length
+        ? keys.map((k) => BibleEngine.normalizeKey(k))
+        : this.biblesMeta.map((m) => m.key);
+      const vS = Number(vStart) || 1;
+      const vE = Number(vEnd) || vS;
+      const results = [];
+      for (const k of targetKeys) {
+        const meta = this.biblesMeta.find((m) => m.key === k);
+        if (!meta) continue;
+        let bible = null;
+        try {
+          bible = await this.ensureBibleLoaded(k);
+        } catch {
+          bible = null;
+        }
+        if (!bible) {
+          results.push({ key: k, label: meta.label, shortLabel: meta.shortLabel, text: "", missing: true });
+          continue;
+        }
+        const chVerses = bible.byChapter.get(`${b}-${c}`) || [];
+        const matched = chVerses.filter((x) => x.vEnd >= vS && x.vStart <= vE);
+        const text = matched.map((x) => x.t).join(" ").trim();
+        results.push({
+          key: k,
+          label: bible.label || meta.label,
+          shortLabel: bible.shortLabel || meta.shortLabel,
+          text,
+          missing: !text
+        });
+      }
+      return results;
+    }
+
     async search(query, scope, versionOpts = null) {
       const cfg = versionOpts || this.userData.config;
       const activeKey = BibleEngine.normalizeKey(cfg.activeBibleKey || this.userData.config.activeBibleKey);
@@ -760,6 +800,10 @@
         compareBibleKey: cfg.compareBibleKey,
         compareEnabled: !!cfg.compareEnabled
       });
+    }
+
+    async getVerseAcrossBibles(b, c, vStart, vEnd, keys = null) {
+      return await this.callNative("getVerseAcrossBibles", { b, c, vStart, vEnd, keys });
     }
 
     async search(query, scope, versionOpts = null) {

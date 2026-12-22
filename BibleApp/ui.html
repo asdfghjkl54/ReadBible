@@ -940,15 +940,24 @@ button { cursor: pointer; }
 }
 
 .morph-tok {
+  display: inline-block;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10.5px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--ink-muted);
   background: var(--surface-muted);
-  padding: 0 4px;
-  border-radius: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
   margin-left: 2px;
   vertical-align: 1px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.morph-tok:hover,
+.morph-tok:active {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
 }
 
 .testament-notice {
@@ -1206,8 +1215,14 @@ button { cursor: pointer; }
 
 .dock-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dock-actions .btn {
+  padding: 7px 4px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* ============================================================================
@@ -1894,6 +1909,299 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
 .toast.show { opacity: 1; }
 
+/* ============================================================================
+ * Study & Navigation Enhancements:
+ * Ribbons · Recent History · Quick Verse Jump · Daily Plan · Compare All · Morph
+ * ============================================================================ */
+.verse-jump-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.verse-jump-bar::-webkit-scrollbar { display: none; }
+
+.verse-jump-label {
+  font-size: 12px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+.verse-jump-pill {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-heading);
+  border-radius: var(--radius-badges);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.verse-jump-pill:hover {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+.ribbon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ribbon-card {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ribbon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.ribbon-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ribbon-dot.ot { background: var(--gradient-sapphire-beam); }
+.ribbon-dot.nt { background: var(--gradient-ember-sunset); }
+.ribbon-dot.study { background: var(--ink); }
+
+.ribbon-jump-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ribbon-jump-btn.empty-val {
+  color: var(--ink-graphite);
+  font-weight: 400;
+}
+
+.ribbon-pin-btn {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 3px 8px;
+  font-size: 11px;
+  align-self: flex-start;
+}
+
+.ribbon-pin-btn:hover {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+.history-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 14px;
+  padding-bottom: 2px;
+}
+
+.history-strip::-webkit-scrollbar { display: none; }
+
+.history-label {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.history-chip {
+  border: none;
+  background: var(--bg);
+  color: var(--ink-heading);
+  border-radius: var(--radius-badges);
+  padding: 4px 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.history-chip:hover {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+.picker-verse-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+/* Daily Reading Plan Card (#2) */
+.plan-today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.plan-day-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  border-radius: var(--radius-badges);
+  padding: 3px 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-day-nav button {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.plan-day-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 14px;
+}
+
+.plan-ch-pill {
+  border: none;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: var(--radius-badges);
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.plan-ch-pill.done {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+/* All-Translations Compare Sheet (#5) */
+.all-compare-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.all-compare-item:last-child { border-bottom: none; }
+
+.all-compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.all-compare-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-heading);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.all-compare-text {
+  font-family: var(--reading-font);
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+/* Greek Morphology Decoder Sheet (#4) */
+.morph-hero {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.morph-word {
+  font-family: var(--reading-font);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.morph-code-pill {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  padding: 2px 9px;
+  border-radius: var(--radius-badges);
+  margin-right: 6px;
+}
+
+.morph-summary {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--ink-compare);
+  line-height: 1.5;
+}
+
+.morph-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 14px;
+}
+
+.morph-detail-row:last-child { border-bottom: none; }
+.morph-detail-k { color: var(--ink-muted); flex-shrink: 0; font-size: 13px; }
+.morph-detail-v { color: var(--ink); font-weight: 500; text-align: right; }
+
 @media (max-width: 480px) {
   .main { padding: 20px 16px 36px; }
   .card { padding: 18px; }
@@ -1905,6 +2213,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   .verse-compare-stacked { margin-left: 18px; padding-left: 10px; }
   .picker-books { grid-template-columns: repeat(2, 1fr); }
   .resume-row { grid-template-columns: 1fr; }
+  .ribbon-grid { grid-template-columns: 1fr; }
 }
 
 </style>
@@ -1974,6 +2283,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         <span class="sapphire-mark lg" aria-hidden="true"></span>
       </h1>
       <p class="page-lead" id="chapterVerMeta">개역개정 · 킹제임스흠정역 대조</p>
+      <div class="verse-jump-bar hidden" id="verseJumpBar" aria-label="절 바로 이동"></div>
     </section>
 
     <div class="side-header hidden" id="sideHeader">
@@ -1999,6 +2309,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       <p class="page-lead">66권 1,189장의 통독 진도를 기록하고 이어 읽습니다.</p>
     </section>
 
+    <div class="card" id="todayPlanCard"></div>
     <div class="card" id="planSummaryCard"></div>
     <div class="resume-row" id="planResumeRow"></div>
     <div class="chip-row" id="planFilterChips">
@@ -2257,8 +2568,10 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       </div>
     </div>
     <div class="dock-actions">
-      <button class="btn btn-sm" id="dockNoteBtn" type="button" style="background:var(--bg);">묵상 메모</button>
-      <button class="btn btn-sm btn-primary" id="dockSaveVerseBtn" type="button">위젯 담기</button>
+      <button class="btn btn-sm" id="dockCompareAllBtn" type="button" style="background:var(--bg);">전체 비교</button>
+      <button class="btn btn-sm" id="dockNoteBtn" type="button" style="background:var(--bg);">메모</button>
+      <button class="btn btn-sm btn-primary" id="dockSaveVerseBtn" type="button">위젯</button>
+      <button class="btn btn-sm" id="dockCardBtn" type="button" style="background:var(--bg);">카드</button>
       <button class="btn btn-sm" id="dockCopyBtn" type="button" style="background:var(--bg);">복사</button>
     </div>
   </div>
@@ -2296,15 +2609,27 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         <div class="sheet-title" id="pickerTitle">성경 권·장 선택</div>
         <button class="text-link-btn" id="pickerCloseBtn" type="button">닫기</button>
       </div>
+
+      <!-- 3 Ribbon Bookmarks & Recent Chapter History -->
+      <div id="pickerQuickNav">
+        <div class="ribbon-grid" id="pickerRibbonsGrid"></div>
+        <div class="history-strip hidden" id="pickerHistoryStrip"></div>
+      </div>
+
       <div class="seg-tabs" id="pickerTestamentTabs">
         <button class="active" data-testament="OT" type="button">구약 39권</button>
         <button data-testament="NT" type="button">신약 27권</button>
       </div>
       <div id="pickerBooksGrid" class="picker-books"></div>
       <div id="pickerChaptersWrap" class="hidden">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;gap:8px;flex-wrap:wrap;">
           <button class="text-link-btn" id="pickerBackBooksBtn" type="button">← 책 목록</button>
           <span id="pickerSelectedBookName" style="font-weight:500;font-size:15px;"></span>
+        </div>
+        <div class="picker-verse-input-row">
+          <span style="font-size:12.5px;color:var(--ink-muted);">절 번호 지정 (선택):</span>
+          <input class="input" id="pickerVerseInput" type="number" min="1" max="176" inputmode="numeric" placeholder="예: 105" style="width:92px;flex:none;background:var(--bg);padding:6px 12px;font-size:13.5px;" />
+          <span style="font-size:12px;color:var(--ink-muted);">입력 후 장 번호 탭</span>
         </div>
         <div id="pickerChaptersGrid" class="ch-grid"></div>
       </div>
@@ -2470,6 +2795,28 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         <button class="btn btn-primary" type="submit">인증</button>
       </form>
       <div id="adminAuthStatus" style="margin-top:10px;font-size:13px;color:var(--danger);"></div>
+    </div>
+  </div>
+
+  <!-- Sheet: All Translations Comparison (#5) -->
+  <div class="sheet-backdrop hidden" id="allCompareSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title" id="allCompareTitle">전체 역본 비교</div>
+        <button class="text-link-btn" id="allCompareCloseBtn" type="button">닫기</button>
+      </div>
+      <div id="allCompareList"></div>
+    </div>
+  </div>
+
+  <!-- Sheet: Greek TR Morphology / Strong's Korean Decoder (#4) -->
+  <div class="sheet-backdrop hidden" id="morphSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title" id="morphSheetTitle">원어 문법 풀이</div>
+        <button class="text-link-btn" id="morphSheetCloseBtn" type="button">닫기</button>
+      </div>
+      <div id="morphSheetBody"></div>
     </div>
   </div>
 
@@ -3164,7 +3511,10 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         current: { b: 0, c: 1, v: 1 },
         currentSnippet: null,
         completed: {},
-        dailyLog: {}
+        dailyLog: {},
+        history: [],
+        ribbons: { ot: null, nt: null, study: null },
+        plan: { id: "balanced1y", startDate: "" }
       },
       highlights: {},
       notes: {},
@@ -3194,6 +3544,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     if (!reading.current || typeof reading.current.b !== "number") reading.current = { b: 0, c: 1, v: 1 };
     if (!reading.completed || typeof reading.completed !== "object") reading.completed = {};
     if (!reading.dailyLog || typeof reading.dailyLog !== "object") reading.dailyLog = {};
+    if (!Array.isArray(reading.history)) reading.history = [];
+    reading.ribbons = Object.assign({ ot: null, nt: null, study: null }, reading.ribbons || {});
+    reading.plan = Object.assign({ id: "balanced1y", startDate: "" }, reading.plan || {});
 
     const highlights = (d.highlights && typeof d.highlights === "object") ? d.highlights : {};
     const notes = (d.notes && typeof d.notes === "object") ? d.notes : {};
@@ -3749,6 +4102,40 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       };
     }
 
+    async getVerseAcrossBibles(b, c, vStart, vEnd, keys = null) {
+      const targetKeys = Array.isArray(keys) && keys.length
+        ? keys.map((k) => BibleEngine.normalizeKey(k))
+        : this.biblesMeta.map((m) => m.key);
+      const vS = Number(vStart) || 1;
+      const vE = Number(vEnd) || vS;
+      const results = [];
+      for (const k of targetKeys) {
+        const meta = this.biblesMeta.find((m) => m.key === k);
+        if (!meta) continue;
+        let bible = null;
+        try {
+          bible = await this.ensureBibleLoaded(k);
+        } catch {
+          bible = null;
+        }
+        if (!bible) {
+          results.push({ key: k, label: meta.label, shortLabel: meta.shortLabel, text: "", missing: true });
+          continue;
+        }
+        const chVerses = bible.byChapter.get(`${b}-${c}`) || [];
+        const matched = chVerses.filter((x) => x.vEnd >= vS && x.vStart <= vE);
+        const text = matched.map((x) => x.t).join(" ").trim();
+        results.push({
+          key: k,
+          label: bible.label || meta.label,
+          shortLabel: bible.shortLabel || meta.shortLabel,
+          text,
+          missing: !text
+        });
+      }
+      return results;
+    }
+
     async search(query, scope, versionOpts = null) {
       const cfg = versionOpts || this.userData.config;
       const activeKey = BibleEngine.normalizeKey(cfg.activeBibleKey || this.userData.config.activeBibleKey);
@@ -3873,6 +4260,10 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         compareBibleKey: cfg.compareBibleKey,
         compareEnabled: !!cfg.compareEnabled
       });
+    }
+
+    async getVerseAcrossBibles(b, c, vStart, vEnd, keys = null) {
+      return await this.callNative("getVerseAcrossBibles", { b, c, vStart, vEnd, keys });
     }
 
     async search(query, scope, versionOpts = null) {
@@ -4305,6 +4696,485 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 </script>
 <script>
 /* ============================================================================
+ * ReadBible — Study Tools Module (100% Offline, Zero Dependencies)
+ * 1. Greek NT Robinson Morphology & Strong's Korean Decoder (#4)
+ * 2. Daily Bible Reading Plans (1년 1독 / 구·신약 병행 / 90일 신약 / 시편·잠언) (#2)
+ * 3. DESIGN.md Monochrome + Sapphire Beam Verse Card PNG Generator (#3)
+ * ============================================================================ */
+
+(function (global) {
+  "use strict";
+
+  // ==========================================================================
+  // 1. Greek NT Robinson Morphology & Strong's Korean Decoder (#4)
+  // ==========================================================================
+  const POS_MAP = {
+    N: { name: "명사", desc: "사람·사물·개념의 이름" },
+    V: { name: "동사", desc: "동작이나 상태를 나타냄" },
+    A: { name: "형용사", desc: "명사를 수식하거나 서술" },
+    T: { name: "정관사", desc: "특정한 대상을 가리킴 (the)" },
+    P: { name: "인칭대명사", desc: "나·너·그·우리 등 인칭 지칭" },
+    R: { name: "관계대명사", desc: "앞선 명사를 연결 (who, which)" },
+    D: { name: "지시대명사", desc: "이것·저것을 가리킴 (this, that)" },
+    I: { name: "의문대명사", desc: "누구·무엇을 물음 (who?, what?)" },
+    X: { name: "부정대명사", desc: "어떤 사람/사물 (someone, certain)" },
+    F: { name: "재귀대명사", desc: "자기 자신을 가리킴 (himself)" },
+    S: { name: "소유대명사", desc: "나의·너의·그의 (my, your)" },
+    C: { name: "상호대명사", desc: "서로 (one another)" },
+    K: { name: "상관대명사", desc: "얼마나·어떠한 (how much, such as)" },
+    Q: { name: "의문·상관사", desc: "의문/상관 표현" },
+    CONJ: { name: "접속사", desc: "단어나 문장을 연결 (and, but, for)" },
+    PREP: { name: "전치사", desc: "명사 앞에서 위치·관계 표시 (in, to, of)" },
+    ADV: { name: "부사", desc: "동사·형용사의 의미 수식" },
+    PRT: { name: "불변화사(소사)", desc: "강조·부정·의문 뉘앙스 추가" },
+    INJ: { name: "감탄사", desc: "감탄·호칭 표현 (보라, 아)" },
+    COND: { name: "조건 접속사", desc: "조건을 이끔 (if, 만약)" },
+    HEB: { name: "히브리어 음역", desc: "히브리어를 헬라어로 그대로 표기 (아멘, 할렐루야 등)" },
+    ARAM: { name: "아람어 음역", desc: "아람어를 헬라어로 그대로 표기 (아바, 달리다굼 등)" }
+  };
+
+  const TENSE_MAP = {
+    P: "현재",
+    I: "미완료과거 (지속·반복)",
+    F: "미래",
+    "2F": "제2미래",
+    A: "부정과거 (단회·사실)",
+    "2A": "제2부정과거 (단회·사실)",
+    X: "완료 (과거 사건의 현재 효력)",
+    "2X": "제2완료",
+    Y: "과거완료",
+    "2Y": "제2과거완료"
+  };
+
+  const VOICE_MAP = {
+    A: "능동태",
+    M: "중간태 (주어 자신과 연관)",
+    P: "수동태",
+    E: "중간/수동태",
+    D: "중간 디포넌트 (능동 의미)",
+    O: "수동 디포넌트 (능동 의미)",
+    N: "중/수 디포넌트 (능동 의미)",
+    Q: "비인칭 능동",
+    X: "태 미구분"
+  };
+
+  const MOOD_MAP = {
+    I: "직설법 (사실 서술)",
+    S: "가정법 (가능·목적·권유)",
+    O: "희구법 (소원·기원)",
+    M: "명령법 (명령·간구)",
+    N: "부정사 (~하는 것)",
+    P: "분사 (~하는 / ~하면서)"
+  };
+
+  const CASE_MAP = {
+    N: "주격 (~은/는/이/가)",
+    G: "소유격 (~의 / ~로부터)",
+    D: "여격 (~에게 / ~로써)",
+    A: "목적격 (~을/를)",
+    V: "호격 (~이여, 부름)"
+  };
+
+  const NUM_MAP = { S: "단수", P: "복수" };
+  const GEN_MAP = { M: "남성", F: "여성", N: "중성" };
+  const EXTRA_MAP = {
+    PRI: "고유명사 (어미 불변)",
+    NUI: "수사 (불변)",
+    LI: "문자 이름",
+    OI: "불변 명사",
+    C: "비교급",
+    S: "최상급",
+    I: "의문",
+    N: "부정",
+    K: "축약형(Crasis)",
+    ATT: "아티카 방언형",
+    ABB: "축약 표기"
+  };
+
+  function decodeCaseNumGen(seg) {
+    const out = [];
+    if (!seg) return out;
+    if (EXTRA_MAP[seg]) {
+      out.push({ k: "형태", v: EXTRA_MAP[seg] });
+      return out;
+    }
+    let s = seg;
+    // Person prefix on personal/possessive pronouns (e.g. 1GS, 2DP)
+    if (/^[123]/.test(s)) {
+      out.push({ k: "인칭", v: `${s[0]}인칭` });
+      s = s.slice(1);
+    }
+    if (s[0] && CASE_MAP[s[0]]) {
+      out.push({ k: "격", v: CASE_MAP[s[0]] });
+      s = s.slice(1);
+    }
+    if (s[0] && NUM_MAP[s[0]]) {
+      out.push({ k: "수", v: NUM_MAP[s[0]] });
+      s = s.slice(1);
+    }
+    if (s[0] && GEN_MAP[s[0]]) {
+      out.push({ k: "성", v: GEN_MAP[s[0]] });
+      s = s.slice(1);
+    }
+    return out;
+  }
+
+  function parseGreekMorphology(rawCode, wordContext) {
+    const code = String(rawCode || "").trim().toUpperCase();
+    if (!code) return null;
+
+    // 1. Strong's Number (G976 or H7225)
+    const strongMatch = code.match(/^([GH])(\d+)$/);
+    if (strongMatch) {
+      const lang = strongMatch[1] === "G" ? "헬라어" : "히브리어";
+      const num = strongMatch[2];
+      const url = strongMatch[1] === "G"
+        ? `https://biblehub.com/greek/${num}.htm`
+        : `https://biblehub.com/hebrew/${num}.htm`;
+      return {
+        type: "strong",
+        code,
+        word: wordContext || "",
+        title: `스트롱 ${lang} #${num}`,
+        summary: `${lang} 원어 사전 고유 번호(${code})입니다.`,
+        details: [
+          { k: "언어", v: lang },
+          { k: "사전 번호", v: `${code} (Strong's Concordance)` }
+        ],
+        externalUrl: url,
+        externalLabel: "BibleHub 원어 사전 보기 ↗"
+      };
+    }
+
+    // 2. Simple indeclinable POS (CONJ, PREP, ADV, PRT, INJ, COND, HEB, ARAM)
+    const parts = code.split("-");
+    const posKey = parts[0];
+    const posInfo = POS_MAP[posKey];
+    if (!posInfo) {
+      return {
+        type: "morph",
+        code,
+        word: wordContext || "",
+        title: `문법 코드 (${code})`,
+        summary: "원어 형태소 분석 코드입니다.",
+        details: [{ k: "코드", v: code }]
+      };
+    }
+
+    const details = [{ k: "품사", v: `${posInfo.name} — ${posInfo.desc}` }];
+
+    // Verb parsing: V-TENSE+VOICE+MOOD[-PERSON+NUM or -CASE+NUM+GEN]
+    if (posKey === "V" && parts[1]) {
+      let tvm = parts[1];
+      let tense = "";
+      if (tvm.startsWith("2") && TENSE_MAP[tvm.slice(0, 2)]) {
+        tense = TENSE_MAP[tvm.slice(0, 2)];
+        tvm = tvm.slice(2);
+      } else if (TENSE_MAP[tvm[0]]) {
+        tense = TENSE_MAP[tvm[0]];
+        tvm = tvm.slice(1);
+      }
+      const voice = VOICE_MAP[tvm[0]] || "";
+      const mood = MOOD_MAP[tvm[1]] || "";
+      if (tense) details.push({ k: "시제", v: tense });
+      if (voice) details.push({ k: "태", v: voice });
+      if (mood) details.push({ k: "법", v: mood });
+
+      if (parts[2]) {
+        const p2 = parts[2];
+        if (/^[123][SP]$/.test(p2)) {
+          details.push({ k: "인칭·수", v: `${p2[0]}인칭 ${NUM_MAP[p2[1]]}` });
+        } else {
+          details.push(...decodeCaseNumGen(p2));
+        }
+      }
+      if (parts[3] && EXTRA_MAP[parts[3]]) {
+        details.push({ k: "특이형", v: EXTRA_MAP[parts[3]] });
+      }
+    } else {
+      // Non-verb (N-GSM, T-ASM, A-NSM-C, P-1GS, ADV-I, etc.)
+      if (parts[1]) {
+        details.push(...decodeCaseNumGen(parts[1]));
+      }
+      if (parts[2]) {
+        if (EXTRA_MAP[parts[2]]) details.push({ k: "부가", v: EXTRA_MAP[parts[2]] });
+        else details.push(...decodeCaseNumGen(parts[2]));
+      }
+    }
+
+    const shortParts = details.map((d) => d.v.split(" — ")[0].split(" (")[0]);
+    return {
+      type: "morph",
+      code,
+      word: wordContext || "",
+      title: `${posInfo.name} (${code})`,
+      summary: shortParts.join(" · "),
+      details
+    };
+  }
+
+  // ==========================================================================
+  // 2. Daily Bible Reading Plans (#2)
+  // ==========================================================================
+  const PLAN_DEFS = [
+    {
+      id: "chron1y",
+      name: "1년 1독 (순서대로)",
+      days: 365,
+      desc: "창세기부터 요한계시록까지 하루 3~4장씩 365일 완독"
+    },
+    {
+      id: "balanced1y",
+      name: "1년 구·신약 병행",
+      days: 365,
+      desc: "매일 구약(2~3장) + 신약(1장)을 균형 있게 통독"
+    },
+    {
+      id: "nt90",
+      name: "90일 신약 1독",
+      days: 90,
+      desc: "마태복음부터 계시록까지 하루 3장씩 3개월 집중 통독"
+    },
+    {
+      id: "psalm30",
+      name: "30일 시편·잠언 묵상",
+      days: 30,
+      desc: "매일 시편 5편 + 잠언 1장씩 한 달 묵상 루틴"
+    }
+  ];
+
+  function buildFlatChapters(booksMeta, startBook, endBookExclusive) {
+    const arr = [];
+    for (let b = startBook; b < endBookExclusive; b++) {
+      const cnt = booksMeta[b].c;
+      for (let c = 1; c <= cnt; c++) arr.push({ b, c });
+    }
+    return arr;
+  }
+
+  function sliceForDay(list, dayIdxZero, totalDays) {
+    const start = Math.ceil((dayIdxZero * list.length) / totalDays);
+    const end = Math.ceil(((dayIdxZero + 1) * list.length) / totalDays);
+    return list.slice(start, end);
+  }
+
+  function getPlanDayChapters(planId, dayNumOneBased, booksMeta) {
+    const meta = booksMeta || (global.BibleEngine && global.BibleEngine.DEFAULT_BOOKS_META);
+    const def = PLAN_DEFS.find((p) => p.id === planId) || PLAN_DEFS[0];
+    const d = Math.max(1, Math.min(def.days, dayNumOneBased));
+    const idx = d - 1;
+
+    if (def.id === "chron1y") {
+      return sliceForDay(buildFlatChapters(meta, 0, 66), idx, 365);
+    }
+    if (def.id === "balanced1y") {
+      const ot = sliceForDay(buildFlatChapters(meta, 0, 39), idx, 365);
+      const nt = sliceForDay(buildFlatChapters(meta, 39, 66), idx, 365);
+      return [...ot, ...nt];
+    }
+    if (def.id === "nt90") {
+      return sliceForDay(buildFlatChapters(meta, 39, 66), idx, 90);
+    }
+    if (def.id === "psalm30") {
+      // 5 Psalms per day (1..150) + 1 Proverb per day (day 30 gets Prov 30-31)
+      const list = [];
+      for (let k = 1; k <= 5; k++) list.push({ b: 18, c: idx * 5 + k });
+      list.push({ b: 19, c: d });
+      if (d === 30) list.push({ b: 19, c: 31 });
+      return list;
+    }
+    return [];
+  }
+
+  function formatChapterGroupLabel(chapters, booksMeta) {
+    if (!chapters.length) return "";
+    const groups = [];
+    for (const ch of chapters) {
+      const last = groups[groups.length - 1];
+      if (last && last.b === ch.b && last.end + 1 === ch.c) {
+        last.end = ch.c;
+      } else {
+        groups.push({ b: ch.b, start: ch.c, end: ch.c });
+      }
+    }
+    return groups
+      .map((g) => {
+        const name = booksMeta[g.b] ? booksMeta[g.b].n : "";
+        return g.start === g.end ? `${name} ${g.start}장` : `${name} ${g.start}~${g.end}장`;
+      })
+      .join(" · ");
+  }
+
+  function computePlanDayNumber(startDateStr, totalDays) {
+    if (!startDateStr) return 1;
+    const parts = String(startDateStr).split("-").map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return 1;
+    const start = new Date(parts[0], parts[1] - 1, parts[2]);
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const diff = Math.floor((today - start) / (1000 * 60 * 60 * 24)) + 1;
+    return Math.max(1, Math.min(totalDays, diff));
+  }
+
+  // ==========================================================================
+  // 3. DESIGN.md Verse Card PNG Generator (#3)
+  // ==========================================================================
+  function wrapCanvasText(ctx, text, maxWidth) {
+    const words = String(text || "").split(/\s+/).filter(Boolean);
+    const lines = [];
+    let current = "";
+    for (const w of words) {
+      const candidate = current ? `${current} ${w}` : w;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        // Handle single very long word gracefully
+        if (ctx.measureText(w).width > maxWidth) {
+          let chunk = "";
+          for (const ch of w) {
+            if (ctx.measureText(chunk + ch).width > maxWidth && chunk) {
+              lines.push(chunk);
+              chunk = ch;
+            } else {
+              chunk += ch;
+            }
+          }
+          current = chunk;
+        } else {
+          current = w;
+        }
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  async function generateVerseCardBlob(opts) {
+    const W = 1080;
+    const H = 1350;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    const theme = opts.theme || "paper";
+    const pal = theme === "dark"
+      ? { bg: "#111111", ink: "#F5F5F5", cmp: "#A3A3A8", muted: "#76767A", line: "rgba(255,255,255,0.12)" }
+      : theme === "sepia"
+        ? { bg: "#F1EDE4", ink: "#141210", cmp: "#615A50", muted: "#8E867A", line: "rgba(20,18,16,0.12)" }
+        : { bg: "#E5E7EB", ink: "#000000", cmp: "#5C5F66", muted: "#8A8D93", line: "rgba(0,0,0,0.10)" };
+
+    // Background canvas
+    ctx.fillStyle = pal.bg;
+    ctx.fillRect(0, 0, W, H);
+
+    const padX = 110;
+    const maxW = W - padX * 2;
+    const fontFamily = opts.fontFamily || '"RIDIBatang", "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+
+    // Top Sapphire Beam micro-mark + Ref
+    const grad = ctx.createLinearGradient(padX, 118, padX, 162);
+    grad.addColorStop(0, "#00C8FB");
+    grad.addColorStop(1, "#1A2FF7");
+    drawRoundRect(ctx, padX, 118, 44, 44, 13);
+    ctx.fillStyle = grad;
+    ctx.fill();
+
+    ctx.fillStyle = pal.ink;
+    ctx.font = `500 34px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
+    ctx.textBaseline = "middle";
+    ctx.fillText(opts.ref || "", padX + 64, 141);
+
+    if (opts.versionLabel) {
+      ctx.fillStyle = pal.muted;
+      ctx.font = `400 26px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
+      ctx.fillText(opts.versionLabel, padX + 64, 184);
+    }
+
+    // Main verse text (auto-fit font size based on length)
+    const primaryText = String(opts.primaryText || "").trim();
+    const compareText = String(opts.compareText || "").trim();
+    const totalLen = primaryText.length + compareText.length;
+    const mainSize = totalLen > 240 ? 38 : totalLen > 140 ? 44 : 52;
+    const mainLh = Math.round(mainSize * 1.65);
+
+    ctx.font = `400 ${mainSize}px ${fontFamily}`;
+    const mainLines = wrapCanvasText(ctx, primaryText, maxW);
+
+    const cmpSize = Math.round(mainSize * 0.78);
+    const cmpLh = Math.round(cmpSize * 1.6);
+    ctx.font = `400 ${cmpSize}px ${fontFamily}`;
+    const cmpLines = compareText ? wrapCanvasText(ctx, compareText, maxW - 34) : [];
+
+    const totalTextH = mainLines.length * mainLh + (cmpLines.length ? 48 + cmpLines.length * cmpLh : 0);
+    let y = Math.max(290, Math.round((H - totalTextH) / 2) - 20);
+
+    // Draw Main Verse
+    ctx.fillStyle = pal.ink;
+    ctx.font = `400 ${mainSize}px ${fontFamily}`;
+    ctx.textBaseline = "top";
+    for (const line of mainLines) {
+      ctx.fillText(line, padX, y);
+      y += mainLh;
+    }
+
+    // Draw Compare Verse if present
+    if (cmpLines.length) {
+      y += 28;
+      const barTop = y + 6;
+      const barH = cmpLines.length * cmpLh - 10;
+      ctx.fillStyle = pal.line;
+      ctx.fillRect(padX, barTop, 4, barH);
+
+      ctx.fillStyle = pal.cmp;
+      ctx.font = `400 ${cmpSize}px ${fontFamily}`;
+      for (const line of cmpLines) {
+        ctx.fillText(line, padX + 32, y);
+        y += cmpLh;
+      }
+    }
+
+    // Footer divider & quiet wordmark
+    ctx.fillStyle = pal.line;
+    ctx.fillRect(padX, H - 150, maxW, 2);
+
+    ctx.fillStyle = pal.muted;
+    ctx.font = `500 24px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
+    ctx.textBaseline = "middle";
+    ctx.fillText("readbible", padX, H - 100);
+
+    const dateStr = new Date().toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric" });
+    const dw = ctx.measureText(dateStr).width;
+    ctx.font = `400 22px "Inter", -apple-system, BlinkMacSystemFont, sans-serif`;
+    ctx.fillText(dateStr, W - padX - dw, H - 100);
+
+    return await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
+  }
+
+  global.ReadBibleStudy = {
+    parseGreekMorphology,
+    PLAN_DEFS,
+    getPlanDayChapters,
+    formatChapterGroupLabel,
+    computePlanDayNumber,
+    generateVerseCardBlob
+  };
+})(window);
+
+</script>
+<script>
+/* ============================================================================
  * ReadBible — Main Application Controller
  * Reader (Dual-Translation Stacked/Side-by-Side) · Reading Plan · Search
  * Highlights · Meditation Notes · My Verses · iOS Widget Config & Offline Sync
@@ -4355,6 +5225,12 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     vivid:  { focusSpeed: 8, focusContrast: 9, focusIntensity: 8 }
   };
 
+  const RIBBON_SLOTS = [
+    { key: "ot", label: "구약" },
+    { key: "nt", label: "신약" },
+    { key: "study", label: "설교·묵상" }
+  ];
+
   const backend = ReadBibleStorage.createBackend();
 
   const state = {
@@ -4366,6 +5242,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     chapterData: null,
     selectedVerses: new Set(), // Set of verseKey strings
     planFilter: "all",
+    planViewDayOffset: 0,
     expandedPlanBook: null,
     searchScope: "primary",
     searchShowCompare: true,
@@ -4974,6 +5851,11 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     state.loadingBibleKey = "";
     state.chapterData = data;
 
+    // Track recent 10 chapters history (#6)
+    const hist = Array.isArray(state.userData.reading.history) ? state.userData.reading.history : [];
+    const nextHist = [{ b, c: safeC }, ...hist.filter((h) => !(h.b === b && h.c === safeC))].slice(0, 10);
+    state.userData.reading.history = nextHist;
+
     // Save compact snippet for iOS Widget ("reading" mode)
     const firstVerse = data.verses[0];
     if (firstVerse) {
@@ -5024,7 +5906,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       const tok = parts[i];
       if (!tok) continue;
       if (/^\s+$/.test(tok)) out += tok;
-      else if (isParsedMode && MORPH_TOKEN_RE.test(tok)) out += `<span class="morph-tok">${esc(tok)}</span>`;
+      else if (isParsedMode && MORPH_TOKEN_RE.test(tok)) out += `<span class="morph-tok" data-morph="${esc(tok)}">${esc(tok)}</span>`;
       else out += `<span class="${cls}">${esc(tok)}</span>`;
     }
     return out;
@@ -5165,6 +6047,24 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     $("chapterVerMeta").textContent = compareOn
       ? `메인 ${data.primaryLabel} · 대조 ${data.compareLabel}`
       : data.primaryLabel;
+
+    // Quick verse jump bar for long chapters (>= 25 verses, e.g. Psalm 119) (#8)
+    const jumpBar = $("verseJumpBar");
+    if (jumpBar) {
+      const totalV = data.verses.length;
+      if (totalV >= 25) {
+        const step = totalV > 90 ? 20 : totalV > 45 ? 15 : 10;
+        const marks = [1];
+        for (let v = step; v < totalV; v += step) marks.push(v);
+        if (marks[marks.length - 1] !== totalV) marks.push(totalV);
+        jumpBar.innerHTML = `<span class="verse-jump-label">절 이동</span>` +
+          marks.map((v) => `<button class="verse-jump-pill" type="button" data-jump-verse="${v}">${v}절</button>`).join("");
+        jumpBar.classList.remove("hidden");
+      } else {
+        jumpBar.classList.add("hidden");
+        jumpBar.innerHTML = "";
+      }
+    }
 
     $("sideHeader").classList.toggle("hidden", !isSide);
     if (isSide) {
@@ -5373,6 +6273,158 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     clearSelection();
   }
 
+  // --- Greek TR Morphology / Strong's Tap Decoder (#4) ---
+  function extractPrecedingGreekWord(morphEl) {
+    let node = morphEl.previousSibling;
+    while (node) {
+      if (node.nodeType === 3) {
+        const t = node.textContent.trim();
+        if (t && !MORPH_TOKEN_RE.test(t)) return t.split(/\s+/).pop();
+      } else if (node.nodeType === 1) {
+        if (!node.classList.contains("morph-tok") && !node.classList.contains("verse-num") && !node.classList.contains("compare-tag") && !node.classList.contains("verse-main-tag")) {
+          const t = node.textContent.trim();
+          if (t && !MORPH_TOKEN_RE.test(t)) return t;
+        }
+      }
+      node = node.previousSibling;
+    }
+    return "";
+  }
+
+  function openMorphSheet(code, word) {
+    if (!window.ReadBibleStudy) return;
+    const info = ReadBibleStudy.parseGreekMorphology(code, word);
+    if (!info) return;
+    $("morphSheetTitle").textContent = info.title;
+    const detailsHtml = (info.details || []).map((d) => `
+      <div class="morph-detail-row">
+        <span class="morph-detail-k">${esc(d.k)}</span>
+        <span class="morph-detail-v">${esc(d.v)}</span>
+      </div>
+    `).join("");
+    const extHtml = info.externalUrl
+      ? `<div style="margin-top:16px;"><a class="btn btn-primary btn-sm" href="${esc(info.externalUrl)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">${esc(info.externalLabel || "원어 사전 보기 ↗")}</a></div>`
+      : "";
+    $("morphSheetBody").innerHTML = `
+      <div class="morph-hero">
+        ${info.word ? `<div class="morph-word">${esc(info.word)}</div>` : ""}
+        <div><span class="morph-code-pill">${esc(info.code)}</span></div>
+        <div class="morph-summary">${esc(info.summary)}</div>
+      </div>
+      <div>${detailsHtml}</div>
+      ${extHtml}
+    `;
+    $("morphSheet").classList.remove("hidden");
+  }
+
+  function closeMorphSheet() {
+    $("morphSheet").classList.add("hidden");
+  }
+
+  // --- All-Translations Comparison Sheet (#5) ---
+  function closeAllCompareSheet() {
+    $("allCompareSheet").classList.add("hidden");
+  }
+
+  async function openAllCompareForSelection() {
+    const rows = getSelectedVerseRows();
+    if (!rows.length || !state.chapterData) return;
+    const data = state.chapterData;
+    const vStart = rows[0].vStart;
+    const vEnd = rows[rows.length - 1].vEnd;
+    const refTitle = formatSelectionRef(rows).replace(/\s*\(\d+절\)$/, "");
+    clearSelection();
+
+    $("allCompareTitle").textContent = `${refTitle} · 전체 역본 비교`;
+    $("allCompareList").innerHTML = '<div class="empty" style="padding:18px 0;">모든 역본에서 구절을 불러오는 중...</div>';
+    $("allCompareSheet").classList.remove("hidden");
+
+    const keys = getVisibleBibles().map((b) => b.key);
+    try {
+      const items = await backend.getVerseAcrossBibles(data.b, data.c, vStart, vEnd, keys);
+      if (!items || !items.length) {
+        $("allCompareList").innerHTML = '<div class="empty">비교할 역본이 없습니다.</div>';
+        return;
+      }
+      const curMain = state.userData.config.activeBibleKey;
+      $("allCompareList").innerHTML = items.map((it) => {
+        const isMain = it.key === curMain;
+        const isParsed = /분해|parsed/i.test(it.label || "");
+        const isRtl = HEBREW_RE.test(it.text || "");
+        const bodyHtml = it.missing
+          ? `<span class="verse-omitted">(이 역본에는 해당 절이 없습니다)</span>`
+          : (isParsed ? wrapRevealWords(it.text, "rw-all", true) : esc(it.text));
+        return `
+          <div class="all-compare-item">
+            <div class="all-compare-head">
+              <span class="all-compare-label">
+                ${isMain ? '<span class="sapphire-mark sm" aria-hidden="true"></span>' : ""}
+                <span>${esc(it.label)}</span>
+              </span>
+              <span class="ver-pill">${esc(it.shortLabel || it.label)}</span>
+            </div>
+            <div class="all-compare-text ${isRtl ? "is-rtl" : ""}" ${isRtl ? 'dir="rtl"' : ""}>${bodyHtml}</div>
+          </div>
+        `;
+      }).join("");
+    } catch (err) {
+      $("allCompareList").innerHTML = `<div class="empty">비교 역본 로드 실패: ${esc(err.message || "")}</div>`;
+    }
+  }
+
+  // --- Verse Card PNG Generator (#3) ---
+  async function generateAndShareVerseCard() {
+    if (!window.ReadBibleStudy) return;
+    const rows = getSelectedVerseRows();
+    if (!rows.length || !state.chapterData) return;
+    const data = state.chapterData;
+    const compareOn = !!state.userData.config.compareEnabled && !!data.compareLabel;
+    const refTitle = formatSelectionRef(rows).replace(/\s*\(\d+절\)$/, "");
+    const primaryText = rows.map((r) => r.primaryText).join(" ").trim();
+    const compareText = compareOn
+      ? rows.map((r) => (r.compareText && r.compareText !== "(해당 절 없음)" && r.compareText !== "(없음)" ? r.compareText : "")).filter(Boolean).join(" ").trim()
+      : "";
+    const versionLabel = compareText
+      ? `${data.primaryLabel} · ${data.compareLabel}`
+      : data.primaryLabel;
+
+    clearSelection();
+    showToast("말씀 이미지 카드 생성 중...");
+
+    try {
+      const computedFont = getComputedStyle(document.documentElement).getPropertyValue("--reading-font").trim();
+      const blob = await ReadBibleStudy.generateVerseCardBlob({
+        ref: refTitle,
+        versionLabel,
+        primaryText,
+        compareText,
+        theme: state.userData.prefs.theme || "paper",
+        fontFamily: computedFont || undefined
+      });
+      if (!blob) throw new Error("이미지 생성 실패");
+
+      const safeFile = `ReadBible-${refTitle.replace(/[:\s/\\]+/g, "_")}.png`;
+      const file = new File([blob], safeFile, { type: "image/png" });
+      if (navigator.share && navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], title: refTitle });
+        showToast("말씀 카드 공유 완료");
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = safeFile;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        showToast("말씀 카드 PNG 저장됨");
+      }
+    } catch (err) {
+      if (err && err.name === "AbortError") return;
+      showToast(err.message || "카드 생성 실패");
+    }
+  }
+
   // --- Note Sheet ---
   function openNoteSheet(verseKey) {
     const data = state.chapterData;
@@ -5473,6 +6525,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     const cur = state.userData.reading.current;
     state.pickerTestament = cur.b < 39 ? "OT" : "NT";
     state.pickerSelectedBook = null;
+    if ($("pickerVerseInput")) $("pickerVerseInput").value = "";
     renderPickerSheet();
     $("pickerSheet").classList.remove("hidden");
   }
@@ -5484,6 +6537,42 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   function renderPickerSheet() {
     const stats = BibleEngine.computeReadingStats(state.userData.reading.completed);
     const cur = state.userData.reading.current;
+
+    // Render 3 Ribbon Bookmarks (#6)
+    const ribbons = state.userData.reading.ribbons || { ot: null, nt: null, study: null };
+    const ribbonsEl = $("pickerRibbonsGrid");
+    if (ribbonsEl) {
+      ribbonsEl.innerHTML = RIBBON_SLOTS.map((slot) => {
+        const saved = ribbons[slot.key];
+        const book = saved && state.books[saved.b] ? state.books[saved.b] : null;
+        const labelText = book ? `${book.n} ${saved.c}장` : "비어 있음";
+        return `
+          <div class="ribbon-card">
+            <div class="ribbon-head">
+              <span style="display:inline-flex;align-items:center;gap:5px;"><span class="ribbon-dot ${slot.key}"></span>${slot.label}</span>
+              <button class="ribbon-pin-btn" type="button" data-ribbon-pin="${slot.key}" title="현재 장 꽂기">꽂기</button>
+            </div>
+            <button class="ribbon-jump-btn ${book ? "" : "empty-val"}" type="button" ${book ? `data-ribbon-jump="${slot.key}"` : "disabled"}>${esc(labelText)}</button>
+          </div>
+        `;
+      }).join("");
+    }
+
+    // Render Recent 10 Chapters History (#6)
+    const history = (state.userData.reading.history || []).filter((h) => state.books[h.b]);
+    const histEl = $("pickerHistoryStrip");
+    if (histEl) {
+      if (history.length > 1) {
+        histEl.classList.remove("hidden");
+        histEl.innerHTML = `<span class="history-label">최근</span>` + history.map((h) => {
+          const bk = state.books[h.b];
+          return `<button class="history-chip" type="button" data-history-b="${h.b}" data-history-c="${h.c}">${esc(bk.n)} ${h.c}</button>`;
+        }).join("");
+      } else {
+        histEl.classList.add("hidden");
+        histEl.innerHTML = "";
+      }
+    }
 
     document.querySelectorAll("#pickerTestamentTabs button").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.testament === state.pickerTestament);
@@ -5523,7 +6612,67 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   }
 
   // --- TAB 2: Reading Plan ---
+  function renderTodayPlanCard() {
+    const el = $("todayPlanCard");
+    if (!el || !window.ReadBibleStudy) return;
+    const planState = state.userData.reading.plan || { id: "balanced1y", startDate: "" };
+    if (!planState.startDate) {
+      planState.startDate = BibleEngine.formatLocalDate(new Date());
+      state.userData.reading.plan = planState;
+    }
+    const defs = ReadBibleStudy.PLAN_DEFS;
+    const def = defs.find((p) => p.id === planState.id) || defs[0];
+    const todayDay = ReadBibleStudy.computePlanDayNumber(planState.startDate, def.days);
+    const viewDay = Math.max(1, Math.min(def.days, todayDay + state.planViewDayOffset));
+    const chapters = ReadBibleStudy.getPlanDayChapters(def.id, viewDay, state.books);
+    const completed = state.userData.reading.completed || {};
+    const doneCnt = chapters.filter((ch) => !!completed[`${ch.b}-${ch.c}`]).length;
+    const allDone = chapters.length > 0 && doneCnt === chapters.length;
+    const rangeLabel = ReadBibleStudy.formatChapterGroupLabel(chapters, state.books);
+
+    el.innerHTML = `
+      <div class="plan-today-head">
+        <div style="display:inline-flex;align-items:center;gap:8px;">
+          <span class="sapphire-mark sm" aria-hidden="true"></span>
+          <span style="font-size:15px;font-weight:500;color:var(--ink);">오늘의 통독 플랜</span>
+        </div>
+        <div class="plan-day-nav">
+          <button type="button" data-plan-day-delta="-1" ${viewDay <= 1 ? "disabled" : ""} aria-label="이전 일차">‹</button>
+          <span>${viewDay} / ${def.days}일차</span>
+          <button type="button" data-plan-day-delta="1" ${viewDay >= def.days ? "disabled" : ""} aria-label="다음 일차">›</button>
+        </div>
+      </div>
+
+      <div class="chip-row" style="margin-bottom:10px;">
+        ${defs.map((p) => `<button class="chip ${p.id === def.id ? "active" : ""}" type="button" data-select-plan="${p.id}" style="padding:5px 11px;font-size:12.5px;">${esc(p.name)}</button>`).join("")}
+      </div>
+
+      <div style="font-size:13px;color:var(--ink-muted);line-height:1.5;">
+        ${esc(def.desc)} · <b style="color:var(--ink);font-weight:500;">${esc(rangeLabel)}</b>
+      </div>
+
+      <div class="plan-day-chapters">
+        ${chapters.map((ch) => {
+          const bk = state.books[ch.b];
+          const isChDone = !!completed[`${ch.b}-${ch.c}`];
+          return `<button class="plan-ch-pill ${isChDone ? "done" : ""}" type="button" data-jump-b="${ch.b}" data-jump-c="${ch.c}">${isChDone ? "✓ " : ""}${esc(bk ? bk.n : "")} ${ch.c}장</button>`;
+        }).join("")}
+      </div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-sm ${allDone ? "" : "btn-primary"}" type="button" data-plan-complete-day="${viewDay}" style="${allDone ? "background:var(--bg);" : ""}">
+          ${allDone ? `✓ ${viewDay}일차 완료됨 (해제)` : `${viewDay}일차 ${chapters.length}장 모두 완료`}
+        </button>
+        <div style="display:flex;align-items:center;gap:10px;">
+          ${state.planViewDayOffset !== 0 ? '<button class="text-link-btn" type="button" data-plan-day-today="1" style="font-size:12.5px;">오늘로</button>' : ""}
+          <button class="text-link-btn" type="button" data-plan-restart="1" style="font-size:12.5px;">오늘부터 1일차</button>
+        </div>
+      </div>
+    `;
+  }
+
   function renderPlan() {
+    renderTodayPlanCard();
     const completed = state.userData.reading.completed;
     const stats = BibleEngine.computeReadingStats(completed);
     const cur = state.userData.reading.current;
@@ -5645,6 +6794,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       const escapedKw = kw.replace(/[.*+?^${}()|[\]\\]/g, "\\<script src="./js/bible-engine.js"></script>
   <script src="./js/storage.js"></script>
   <script src="./js/cloud-sync.js"></script>
+  <script src="./js/study-tools.js"></script>
   <script src="./js/app.js"></script>");
       html = html.replace(new RegExp(`(${escapedKw})`, "gi"), '<mark class="kw">$1</mark>');
     }
@@ -6240,8 +7390,15 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     window.addEventListener("scroll", scheduleScrollReveal, { passive: true });
     window.addEventListener("resize", scheduleScrollReveal, { passive: true });
 
-    // Verse tap, note chip tap, and OT/NT-only quick jump
+    // Verse tap, TR morph tap (#4), note chip tap, and OT/NT-only quick jump
     $("verseList").addEventListener("click", (e) => {
+      const morphEl = e.target.closest(".morph-tok");
+      if (morphEl) {
+        e.stopPropagation();
+        const code = morphEl.dataset.morph || morphEl.textContent.trim();
+        openMorphSheet(code, extractPrecedingGreekWord(morphEl));
+        return;
+      }
       const quickJump = e.target.closest("[data-quick-jump-b]");
       if (quickJump) {
         e.stopPropagation();
@@ -6267,6 +7424,65 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       updateSelectionDock();
     });
 
+    // Quick verse jump bar for long chapters (#8)
+    $("verseJumpBar").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-jump-verse]");
+      if (!btn) return;
+      const vNum = btn.dataset.jumpVerse;
+      const target = document.querySelector(`[data-v-num="${CSS.escape(String(vNum))}"]`);
+      if (target) {
+        target.scrollIntoView({ behavior: "smooth", block: "center" });
+        target.classList.add("selected");
+        setTimeout(() => {
+          if (!state.selectedVerses.has(target.dataset.vKey)) target.classList.remove("selected");
+        }, 1200);
+      }
+    });
+
+    // One-hand horizontal swipe chapter turn on Reader (#8)
+    let swipeStart = null;
+    $("view-reader").addEventListener("touchstart", (e) => {
+      if (e.touches.length !== 1) { swipeStart = null; return; }
+      if (document.querySelector(".sheet-backdrop:not(.hidden)")) { swipeStart = null; return; }
+      if (e.target.closest(".compare-quick-pills, .verse-jump-bar, input, textarea, select, button")) {
+        swipeStart = null;
+        return;
+      }
+      swipeStart = { x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now() };
+    }, { passive: true });
+
+    $("view-reader").addEventListener("touchend", (e) => {
+      if (!swipeStart || !state.chapterData || e.changedTouches.length !== 1) return;
+      const dx = e.changedTouches[0].clientX - swipeStart.x;
+      const dy = e.changedTouches[0].clientY - swipeStart.y;
+      const dt = Date.now() - swipeStart.t;
+      swipeStart = null;
+      if (dt > 600 || Math.abs(dx) < 75 || Math.abs(dx) < Math.abs(dy) * 1.8) return;
+      const delta = dx < 0 ? 1 : -1;
+      const adj = BibleEngine.getAdjacentChapter(state.books, state.chapterData.b, state.chapterData.c, delta);
+      if (adj) {
+        loadChapter(adj.b, adj.c);
+        const bk = state.books[adj.b];
+        showToast(`${bk ? bk.n : ""} ${adj.c}장`);
+      }
+    }, { passive: true });
+
+    // All-Compare & Morph sheets events (#4, #5)
+    $("allCompareCloseBtn").addEventListener("click", closeAllCompareSheet);
+    $("allCompareSheet").addEventListener("click", (e) => {
+      if (e.target.id === "allCompareSheet") { closeAllCompareSheet(); return; }
+      const morphEl = e.target.closest(".morph-tok");
+      if (morphEl) {
+        e.stopPropagation();
+        const code = morphEl.dataset.morph || morphEl.textContent.trim();
+        openMorphSheet(code, extractPrecedingGreekWord(morphEl));
+      }
+    });
+    $("morphSheetCloseBtn").addEventListener("click", closeMorphSheet);
+    $("morphSheet").addEventListener("click", (e) => {
+      if (e.target.id === "morphSheet") closeMorphSheet();
+    });
+
     // Selection dock actions
     $("selectionDock").addEventListener("click", (e) => {
       const hlBtn = e.target.closest("[data-hl]");
@@ -6275,6 +7491,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         return;
       }
     });
+
+    $("dockCompareAllBtn").addEventListener("click", openAllCompareForSelection);
+    $("dockCardBtn").addEventListener("click", generateAndShareVerseCard);
 
     $("dockNoteBtn").addEventListener("click", () => {
       const rows = getSelectedVerseRows();
@@ -6340,10 +7559,37 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       }
     });
 
-    // Picker sheet events
+    // Picker sheet events (including Ribbons, Recent History & Verse Jump #6, #8)
     $("pickerCloseBtn").addEventListener("click", closePickerSheet);
     $("pickerSheet").addEventListener("click", (e) => {
       if (e.target.id === "pickerSheet") closePickerSheet();
+    });
+    $("pickerQuickNav").addEventListener("click", (e) => {
+      const pinBtn = e.target.closest("[data-ribbon-pin]");
+      if (pinBtn) {
+        const slot = pinBtn.dataset.ribbonPin;
+        const cur = state.userData.reading.current || { b: 0, c: 1 };
+        state.userData.reading.ribbons[slot] = { b: cur.b, c: cur.c };
+        const bk = state.books[cur.b];
+        const slotMeta = RIBBON_SLOTS.find((s) => s.key === slot);
+        renderPickerSheet();
+        saveState(`${slotMeta ? slotMeta.label : ""} 가름끈에 ${bk ? bk.n : ""} ${cur.c}장 저장됨`);
+        return;
+      }
+      const jumpRib = e.target.closest("[data-ribbon-jump]");
+      if (jumpRib) {
+        const saved = state.userData.reading.ribbons[jumpRib.dataset.ribbonJump];
+        if (saved) {
+          closePickerSheet();
+          loadChapter(saved.b, saved.c);
+        }
+        return;
+      }
+      const histBtn = e.target.closest("[data-history-b]");
+      if (histBtn) {
+        closePickerSheet();
+        loadChapter(Number(histBtn.dataset.historyB), Number(histBtn.dataset.historyC));
+      }
     });
     $("pickerTestamentTabs").addEventListener("click", (e) => {
       const btn = e.target.closest("[data-testament]");
@@ -6367,8 +7613,65 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       if (!btn) return;
       const b = state.pickerSelectedBook;
       const c = Number(btn.dataset.pickCh);
+      const vRaw = $("pickerVerseInput") ? parseInt($("pickerVerseInput").value, 10) : NaN;
+      const targetV = (!isNaN(vRaw) && vRaw > 0) ? vRaw : null;
       closePickerSheet();
-      loadChapter(b, c);
+      loadChapter(b, c, targetV);
+    });
+
+    // Daily Reading Plan card events (#2)
+    $("todayPlanCard").addEventListener("click", (e) => {
+      const selPlan = e.target.closest("[data-select-plan]");
+      if (selPlan) {
+        const plan = state.userData.reading.plan || { id: "balanced1y", startDate: "" };
+        plan.id = selPlan.dataset.selectPlan;
+        if (!plan.startDate) plan.startDate = BibleEngine.formatLocalDate(new Date());
+        state.userData.reading.plan = plan;
+        state.planViewDayOffset = 0;
+        saveState("통독 플랜이 변경되었습니다");
+        renderPlan();
+        return;
+      }
+      const dayDelta = e.target.closest("[data-plan-day-delta]");
+      if (dayDelta) {
+        const plan = state.userData.reading.plan || { id: "balanced1y", startDate: "" };
+        const def = ReadBibleStudy.PLAN_DEFS.find((p) => p.id === plan.id) || ReadBibleStudy.PLAN_DEFS[0];
+        const todayDay = ReadBibleStudy.computePlanDayNumber(plan.startDate, def.days);
+        const nextView = Math.max(1, Math.min(def.days, todayDay + state.planViewDayOffset + Number(dayDelta.dataset.planDayDelta)));
+        state.planViewDayOffset = nextView - todayDay;
+        renderPlan();
+        return;
+      }
+      if (e.target.closest("[data-plan-day-today]")) {
+        state.planViewDayOffset = 0;
+        renderPlan();
+        return;
+      }
+      if (e.target.closest("[data-plan-restart]")) {
+        const plan = state.userData.reading.plan || { id: "balanced1y", startDate: "" };
+        plan.startDate = BibleEngine.formatLocalDate(new Date());
+        state.userData.reading.plan = plan;
+        state.planViewDayOffset = 0;
+        saveState("오늘을 1일차로 설정했습니다");
+        renderPlan();
+        return;
+      }
+      const completeDayBtn = e.target.closest("[data-plan-complete-day]");
+      if (completeDayBtn) {
+        const dayNum = Number(completeDayBtn.dataset.planCompleteDay);
+        const plan = state.userData.reading.plan || { id: "balanced1y", startDate: "" };
+        const chapters = ReadBibleStudy.getPlanDayChapters(plan.id, dayNum, state.books);
+        const completed = state.userData.reading.completed;
+        const allDone = chapters.every((ch) => !!completed[`${ch.b}-${ch.c}`]);
+        const todayStr = BibleEngine.formatLocalDate(new Date());
+        for (const ch of chapters) {
+          const k = `${ch.b}-${ch.c}`;
+          if (allDone) delete completed[k];
+          else completed[k] = completed[k] || todayStr;
+        }
+        saveState(allDone ? `${dayNum}일차 완료를 해제했습니다` : `${dayNum}일차 ${chapters.length}장 통독 완료!`);
+        renderPlan();
+      }
     });
 
     // Reading Plan events

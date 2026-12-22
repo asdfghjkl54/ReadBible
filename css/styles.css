@@ -929,15 +929,24 @@ button { cursor: pointer; }
 }
 
 .morph-tok {
+  display: inline-block;
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 10.5px;
-  font-weight: 400;
+  font-weight: 500;
   color: var(--ink-muted);
   background: var(--surface-muted);
-  padding: 0 4px;
-  border-radius: 4px;
+  padding: 1px 5px;
+  border-radius: 5px;
   margin-left: 2px;
   vertical-align: 1px;
+  cursor: pointer;
+  transition: background 120ms ease, color 120ms ease;
+}
+
+.morph-tok:hover,
+.morph-tok:active {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
 }
 
 .testament-notice {
@@ -1195,8 +1204,14 @@ button { cursor: pointer; }
 
 .dock-actions {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.dock-actions .btn {
+  padding: 7px 4px;
+  font-size: 12px;
+  white-space: nowrap;
 }
 
 /* ============================================================================
@@ -1883,6 +1898,299 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
 .toast.show { opacity: 1; }
 
+/* ============================================================================
+ * Study & Navigation Enhancements:
+ * Ribbons · Recent History · Quick Verse Jump · Daily Plan · Compare All · Morph
+ * ============================================================================ */
+.verse-jump-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+
+.verse-jump-bar::-webkit-scrollbar { display: none; }
+
+.verse-jump-label {
+  font-size: 12px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+
+.verse-jump-pill {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-heading);
+  border-radius: var(--radius-badges);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  flex-shrink: 0;
+}
+
+.verse-jump-pill:hover {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+.ribbon-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.ribbon-card {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.ribbon-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--ink-muted);
+}
+
+.ribbon-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+
+.ribbon-dot.ot { background: var(--gradient-sapphire-beam); }
+.ribbon-dot.nt { background: var(--gradient-ember-sunset); }
+.ribbon-dot.study { background: var(--ink); }
+
+.ribbon-jump-btn {
+  border: none;
+  background: transparent;
+  padding: 0;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ribbon-jump-btn.empty-val {
+  color: var(--ink-graphite);
+  font-weight: 400;
+}
+
+.ribbon-pin-btn {
+  border: none;
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 3px 8px;
+  font-size: 11px;
+  align-self: flex-start;
+}
+
+.ribbon-pin-btn:hover {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+.history-strip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin-bottom: 14px;
+  padding-bottom: 2px;
+}
+
+.history-strip::-webkit-scrollbar { display: none; }
+
+.history-label {
+  font-size: 11.5px;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.history-chip {
+  border: none;
+  background: var(--bg);
+  color: var(--ink-heading);
+  border-radius: var(--radius-badges);
+  padding: 4px 10px;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+
+.history-chip:hover {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+.picker-verse-input-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+/* Daily Reading Plan Card (#2) */
+.plan-today-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
+.plan-day-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--bg);
+  border-radius: var(--radius-badges);
+  padding: 3px 6px;
+  font-size: 12.5px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.plan-day-nav button {
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  font-size: 13px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.plan-day-chapters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 14px;
+}
+
+.plan-ch-pill {
+  border: none;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: var(--radius-badges);
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.plan-ch-pill.done {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+}
+
+/* All-Translations Compare Sheet (#5) */
+.all-compare-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--hairline);
+}
+
+.all-compare-item:last-child { border-bottom: none; }
+
+.all-compare-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.all-compare-label {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-heading);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.all-compare-text {
+  font-family: var(--reading-font);
+  font-size: 15.5px;
+  line-height: 1.75;
+  color: var(--ink);
+  word-break: keep-all;
+}
+
+/* Greek Morphology Decoder Sheet (#4) */
+.morph-hero {
+  background: var(--bg);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+
+.morph-word {
+  font-family: var(--reading-font);
+  font-size: 24px;
+  font-weight: 500;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+
+.morph-code-pill {
+  display: inline-block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  padding: 2px 9px;
+  border-radius: var(--radius-badges);
+  margin-right: 6px;
+}
+
+.morph-summary {
+  margin-top: 8px;
+  font-size: 14px;
+  color: var(--ink-compare);
+  line-height: 1.5;
+}
+
+.morph-detail-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  padding: 10px 2px;
+  border-bottom: 1px solid var(--hairline);
+  font-size: 14px;
+}
+
+.morph-detail-row:last-child { border-bottom: none; }
+.morph-detail-k { color: var(--ink-muted); flex-shrink: 0; font-size: 13px; }
+.morph-detail-v { color: var(--ink); font-weight: 500; text-align: right; }
+
 @media (max-width: 480px) {
   .main { padding: 20px 16px 36px; }
   .card { padding: 18px; }
@@ -1894,4 +2202,5 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   .verse-compare-stacked { margin-left: 18px; padding-left: 10px; }
   .picker-books { grid-template-columns: repeat(2, 1fr); }
   .resume-row { grid-template-columns: 1fr; }
+  .ribbon-grid { grid-template-columns: 1fr; }
 }
