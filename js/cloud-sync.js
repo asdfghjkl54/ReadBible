@@ -115,22 +115,22 @@
     };
   }
 
-  // --- Admin Authentication (session-scoped so clean Share URL NEVER leaks Admin UI) ---
+  // --- Admin Authentication (30-day signed token; ONLY activated on #admin URL or 5-tap) ---
   function loadAdminToken() {
-    try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { return ""; }
+    try { return localStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { return ""; }
   }
 
   function saveAdminToken(token) {
     try {
-      if (token) sessionStorage.setItem(ADMIN_TOKEN_KEY, String(token));
-      localStorage.removeItem(ADMIN_TOKEN_KEY); // clean up legacy persistent token
+      if (token) localStorage.setItem(ADMIN_TOKEN_KEY, String(token));
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     } catch {}
   }
 
   function clearAdminToken() {
     try {
-      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       localStorage.removeItem(ADMIN_TOKEN_KEY);
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     } catch {}
   }
 

@@ -2315,6 +2315,9 @@
       const res = await ReadBibleCloud.loginAdmin(pass);
       if (res && res.ok) {
         state.isAdmin = true;
+        if (!/^#admin\/?$/i.test(location.hash || "")) {
+          history.replaceState(null, "", location.pathname + location.search + "#admin");
+        }
         closeAdminAuthSheet();
         switchNav("widget");
         renderWidgetTab();
@@ -2329,6 +2332,7 @@
     $("adminLogoutBtn").addEventListener("click", () => {
       if (window.ReadBibleCloud) ReadBibleCloud.clearAdminToken();
       state.isAdmin = false;
+      history.replaceState(null, "", location.pathname + location.search);
       applyAdminModeUI();
       if (state.activeNav === "widget") renderWidgetTab();
       showToast("관리자 로그아웃됨 (공유 모드로 전환)");
@@ -2529,6 +2533,8 @@
     bindEvents();
 
     // Capture admin entry immediately BEFORE heavy Bible downloads
+    // Rule: Clean Share URL (no #admin) ALWAYS stays in Share Mode!
+    // Admin Mode ONLY activates when URL has #admin, ?admin, #admin-key=..., or secret 5-tap.
     const initialHash = (location.hash || "").trim();
     const initialSearch = new URLSearchParams(location.search);
     const isAdminHash = /^#admin\/?$/i.test(initialHash) || initialSearch.has("admin");
@@ -2536,9 +2542,12 @@
     let initialAdminPass = "";
     if (isAdminKeyHash) {
       initialAdminPass = decodeURIComponent(initialHash.replace(/^#admin-key=/i, "")).trim();
-    }
-    if ((isAdminHash || isAdminKeyHash) && !ReadBibleStorage.isScriptableEnv()) {
-      history.replaceState(null, "", location.pathname);
+      // Strip secret password immediately from URL bar, keeping clean #admin
+      if (!ReadBibleStorage.isScriptableEnv()) {
+        history.replaceState(null, "", location.pathname + "#admin");
+      }
+    } else if (initialSearch.has("admin") && !ReadBibleStorage.isScriptableEnv()) {
+      history.replaceState(null, "", location.pathname + "#admin");
     }
 
     async function handleAdminEntryNow(hashStr) {
@@ -2546,7 +2555,7 @@
       const h = String(hashStr || "").trim();
       if (/^#admin-key=/i.test(h)) {
         const pass = decodeURIComponent(h.replace(/^#admin-key=/i, "")).trim();
-        history.replaceState(null, "", location.pathname + location.search);
+        history.replaceState(null, "", location.pathname + "#admin");
         if (pass) {
           const res = await ReadBibleCloud.loginAdmin(pass);
           if (res && res.ok) {
@@ -2563,7 +2572,6 @@
           }
         }
       } else if (/^#admin\/?$/i.test(h)) {
-        history.replaceState(null, "", location.pathname + location.search);
         if (state.isAdmin) {
           switchNav("widget");
           return;
@@ -2578,10 +2586,17 @@
           switchNav("widget");
           openAdminAuthSheet();
         }
+      } else if (!h || (!/^#admin/i.test(h) && !/^#read\//i.test(h))) {
+        // Navigated back to clean Share URL -> immediately switch back to Share Mode
+        if (state.isAdmin) {
+          state.isAdmin = false;
+          applyAdminModeUI();
+          if (state.activeNav === "widget") renderWidgetTab();
+        }
       }
     }
 
-    // Open admin modal immediately if user navigated directly to #admin so they don't wait for Bible download
+    // Open admin modal (or verify token) immediately if user navigated directly to #admin
     if (!ReadBibleStorage.isScriptableEnv() && window.ReadBibleCloud) {
       if (isAdminKeyHash && initialAdminPass) {
         ReadBibleCloud.loginAdmin(initialAdminPass).then((res) => {
@@ -2628,17 +2643,6 @@
       renderVersionControls();
       updateOfflineBadge();
       updateSearchScopeLabels();
-
-      // Verify session-only admin token if still in same tab session
-      if (state.env === "pwa" && window.ReadBibleCloud && !state.isAdmin && !isAdminHash && !isAdminKeyHash && ReadBibleCloud.loadAdminToken()) {
-        ReadBibleCloud.verifyAdminToken().then((v) => {
-          if (v && v.ok && v.valid) {
-            state.isAdmin = true;
-            applyAdminModeUI();
-      if (state.activeNav === "widget") renderWidgetTab();
-          }
-        }).catch(() => {});
-      }
 
       // 2. Check URL hash Magic Sync Link (#sync=...) or deep link (#read/18/23)
       const hash = location.hash || "";

@@ -3817,22 +3817,22 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     };
   }
 
-  // --- Admin Authentication (session-scoped so clean Share URL NEVER leaks Admin UI) ---
+  // --- Admin Authentication (30-day signed token; ONLY activated on #admin URL or 5-tap) ---
   function loadAdminToken() {
-    try { return sessionStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { return ""; }
+    try { return localStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { return ""; }
   }
 
   function saveAdminToken(token) {
     try {
-      if (token) sessionStorage.setItem(ADMIN_TOKEN_KEY, String(token));
-      localStorage.removeItem(ADMIN_TOKEN_KEY); // clean up legacy persistent token
+      if (token) localStorage.setItem(ADMIN_TOKEN_KEY, String(token));
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     } catch {}
   }
 
   function clearAdminToken() {
     try {
-      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
       localStorage.removeItem(ADMIN_TOKEN_KEY);
+      sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     } catch {}
   }
 
@@ -6401,6 +6401,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       const res = await ReadBibleCloud.loginAdmin(pass);
       if (res && res.ok) {
         state.isAdmin = true;
+        if (!/^#admin\/?$/i.test(location.hash || "")) {
+          history.replaceState(null, "", location.pathname + location.search + "#admin");
+        }
         closeAdminAuthSheet();
         switchNav("widget");
         renderWidgetTab();
@@ -6415,6 +6418,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     $("adminLogoutBtn").addEventListener("click", () => {
       if (window.ReadBibleCloud) ReadBibleCloud.clearAdminToken();
       state.isAdmin = false;
+      history.replaceState(null, "", location.pathname + location.search);
       applyAdminModeUI();
       if (state.activeNav === "widget") renderWidgetTab();
       showToast("관리자 로그아웃됨 (공유 모드로 전환)");
@@ -6615,6 +6619,8 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     bindEvents();
 
     // Capture admin entry immediately BEFORE heavy Bible downloads
+    // Rule: Clean Share URL (no #admin) ALWAYS stays in Share Mode!
+    // Admin Mode ONLY activates when URL has #admin, ?admin, #admin-key=..., or secret 5-tap.
     const initialHash = (location.hash || "").trim();
     const initialSearch = new URLSearchParams(location.search);
     const isAdminHash = /^#admin\/?$/i.test(initialHash) || initialSearch.has("admin");
@@ -6622,9 +6628,12 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     let initialAdminPass = "";
     if (isAdminKeyHash) {
       initialAdminPass = decodeURIComponent(initialHash.replace(/^#admin-key=/i, "")).trim();
-    }
-    if ((isAdminHash || isAdminKeyHash) && !ReadBibleStorage.isScriptableEnv()) {
-      history.replaceState(null, "", location.pathname);
+      // Strip secret password immediately from URL bar, keeping clean #admin
+      if (!ReadBibleStorage.isScriptableEnv()) {
+        history.replaceState(null, "", location.pathname + "#admin");
+      }
+    } else if (initialSearch.has("admin") && !ReadBibleStorage.isScriptableEnv()) {
+      history.replaceState(null, "", location.pathname + "#admin");
     }
 
     async function handleAdminEntryNow(hashStr) {
@@ -6632,7 +6641,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       const h = String(hashStr || "").trim();
       if (/^#admin-key=/i.test(h)) {
         const pass = decodeURIComponent(h.replace(/^#admin-key=/i, "")).trim();
-        history.replaceState(null, "", location.pathname + location.search);
+        history.replaceState(null, "", location.pathname + "#admin");
         if (pass) {
           const res = await ReadBibleCloud.loginAdmin(pass);
           if (res && res.ok) {
@@ -6649,7 +6658,6 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
           }
         }
       } else if (/^#admin\/?$/i.test(h)) {
-        history.replaceState(null, "", location.pathname + location.search);
         if (state.isAdmin) {
           switchNav("widget");
           return;
@@ -6664,10 +6672,17 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
           switchNav("widget");
           openAdminAuthSheet();
         }
+      } else if (!h || (!/^#admin/i.test(h) && !/^#read\//i.test(h))) {
+        // Navigated back to clean Share URL -> immediately switch back to Share Mode
+        if (state.isAdmin) {
+          state.isAdmin = false;
+          applyAdminModeUI();
+          if (state.activeNav === "widget") renderWidgetTab();
+        }
       }
     }
 
-    // Open admin modal immediately if user navigated directly to #admin so they don't wait for Bible download
+    // Open admin modal (or verify token) immediately if user navigated directly to #admin
     if (!ReadBibleStorage.isScriptableEnv() && window.ReadBibleCloud) {
       if (isAdminKeyHash && initialAdminPass) {
         ReadBibleCloud.loginAdmin(initialAdminPass).then((res) => {
@@ -6714,17 +6729,6 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       renderVersionControls();
       updateOfflineBadge();
       updateSearchScopeLabels();
-
-      // Verify session-only admin token if still in same tab session
-      if (state.env === "pwa" && window.ReadBibleCloud && !state.isAdmin && !isAdminHash && !isAdminKeyHash && ReadBibleCloud.loadAdminToken()) {
-        ReadBibleCloud.verifyAdminToken().then((v) => {
-          if (v && v.ok && v.valid) {
-            state.isAdmin = true;
-            applyAdminModeUI();
-      if (state.activeNav === "widget") renderWidgetTab();
-          }
-        }).catch(() => {});
-      }
 
       // 2. Check URL hash Magic Sync Link (#sync=...) or deep link (#read/18/23)
       const hash = location.hash || "";
