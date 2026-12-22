@@ -2463,6 +2463,42 @@ html[data-manuscript] #view-reader .chapter-footer {
   vertical-align: 1px;
 }
 
+.manuscript-bg-bar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.manuscript-bg-pill {
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 3px 10px;
+  font-family: var(--font-inter);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.manuscript-bg-pill.active {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  border-color: transparent;
+}
+
+.manuscript-opt-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.theme-opt[data-set-msbg="auto"]   { background: var(--bg); color: var(--ink); }
+.theme-opt[data-set-msbg="hebrew"] { background: #dec89f; color: #24160a; }
+.theme-opt[data-set-msbg="greek"]  { background: #ebe0c6; color: #24160a; }
+.theme-opt[data-set-msbg="off"]    { background: var(--bg); color: var(--ink-muted); }
+
 @media (max-width: 480px) {
   .main { padding: 20px 16px 36px; }
   .card { padding: 18px; }

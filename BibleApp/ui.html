@@ -2474,6 +2474,42 @@ html[data-manuscript] #view-reader .chapter-footer {
   vertical-align: 1px;
 }
 
+.manuscript-bg-bar {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 10px;
+}
+
+.manuscript-bg-pill {
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  color: var(--ink-muted);
+  border-radius: var(--radius-badges);
+  padding: 3px 10px;
+  font-family: var(--font-inter);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.manuscript-bg-pill.active {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  border-color: transparent;
+}
+
+.manuscript-opt-grid {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.theme-opt[data-set-msbg="auto"]   { background: var(--bg); color: var(--ink); }
+.theme-opt[data-set-msbg="hebrew"] { background: #dec89f; color: #24160a; }
+.theme-opt[data-set-msbg="greek"]  { background: #ebe0c6; color: #24160a; }
+.theme-opt[data-set-msbg="off"]    { background: var(--bg); color: var(--ink-muted); }
+
 @media (max-width: 480px) {
   .main { padding: 20px 16px 36px; }
   .card { padding: 18px; }
@@ -2924,6 +2960,14 @@ html[data-manuscript] #view-reader .chapter-footer {
         <button class="theme-opt" data-set-theme="paper" type="button">페이퍼 그레이</button>
         <button class="theme-opt" data-set-theme="sepia" type="button">크림 페이퍼</button>
         <button class="theme-opt" data-set-theme="dark" type="button">모노 다크</button>
+      </div>
+
+      <div class="section-label">원어(히브리·헬라어) 단독 시 사본 배경</div>
+      <div class="theme-grid manuscript-opt-grid" id="manuscriptBgSelector">
+        <button class="theme-opt" data-set-msbg="auto" type="button">자동</button>
+        <button class="theme-opt" data-set-msbg="hebrew" type="button">사해 사본</button>
+        <button class="theme-opt" data-set-msbg="greek" type="button">고대 양피지</button>
+        <button class="theme-opt" data-set-msbg="off" type="button">일반 배경</button>
       </div>
 
       <div class="section-label">서체</div>
@@ -3774,6 +3818,7 @@ html[data-manuscript] #view-reader .chapter-footer {
       },
       prefs: {
         theme: "paper",
+        manuscriptBg: "auto",
         fontFamily: "sans",
         fontSize: 16,
         lineHeight: 1.8,
@@ -5770,6 +5815,10 @@ html[data-manuscript] #view-reader .chapter-footer {
     document.querySelectorAll("#themeSelector [data-set-theme]").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.setTheme === p.theme);
     });
+    const msPref = p.manuscriptBg || "auto";
+    document.querySelectorAll("#manuscriptBgSelector [data-set-msbg]").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.setMsbg === msPref);
+    });
     document.querySelectorAll("#fontSelector [data-set-font]").forEach((btn) => {
       const isActive = btn.dataset.setFont === fontKey || (fontKey === "serif" && btn.dataset.setFont === "ridi");
       btn.classList.toggle("btn-primary", isActive);
@@ -5987,7 +6036,7 @@ html[data-manuscript] #view-reader .chapter-footer {
   }
 
   // --- Easter Egg: Ancient Parchment / Dead Sea Scroll Mode (Solo Hebrew or Greek) ---
-  function computeManuscriptMode() {
+  function detectSoloAncientLang() {
     if (state.activeNav !== "reader" || !state.chapterData) return "";
     const cfg = state.userData.config;
     const compareOn = !!cfg.compareEnabled && !!state.chapterData.compareLabel;
@@ -5996,6 +6045,15 @@ html[data-manuscript] #view-reader .chapter-footer {
     if (/히브리|hebrew/i.test(label)) return "hebrew";
     if (/헬라어|greek|\bTR\b/i.test(label)) return "greek";
     return "";
+  }
+
+  function computeManuscriptMode() {
+    const lang = detectSoloAncientLang();
+    if (!lang) return "";
+    const pref = state.userData.prefs.manuscriptBg || "auto";
+    if (pref === "off") return "";
+    if (pref === "hebrew" || pref === "greek") return pref;
+    return lang;
   }
 
   function syncManuscriptEasterEgg() {
@@ -6460,11 +6518,21 @@ html[data-manuscript] #view-reader .chapter-footer {
     $("currentChapterDoneMark").classList.toggle("hidden", !isDone);
 
     const msMode = syncManuscriptEasterEgg();
+    const ancientLang = detectSoloAncientLang();
     if (compareOn) {
       $("chapterVerMeta").textContent = `메인 ${data.primaryLabel} · 대조 ${data.compareLabel}`;
-    } else if (msMode) {
-      const badge = msMode === "hebrew" ? "사해 사본 · Qumran Scroll" : "고대 사본 · Codex Vellum";
-      $("chapterVerMeta").innerHTML = `${esc(data.primaryLabel)}<span class="manuscript-badge">${badge}</span>`;
+    } else if (ancientLang) {
+      const badge = msMode === "hebrew"
+        ? '<span class="manuscript-badge">사해 사본 · Qumran Scroll</span>'
+        : (msMode === "greek" ? '<span class="manuscript-badge">고대 사본 · Codex Vellum</span>' : "");
+      const activeBg = msMode || "off";
+      $("chapterVerMeta").innerHTML =
+        `<div>${esc(data.primaryLabel)}${badge}</div>` +
+        `<div class="manuscript-bg-bar" role="group" aria-label="사본 배경 선택">` +
+          `<button class="manuscript-bg-pill ${activeBg === "hebrew" ? "active" : ""}" type="button" data-quick-msbg="hebrew">사해 사본</button>` +
+          `<button class="manuscript-bg-pill ${activeBg === "greek" ? "active" : ""}" type="button" data-quick-msbg="greek">고대 양피지</button>` +
+          `<button class="manuscript-bg-pill ${activeBg === "off" ? "active" : ""}" type="button" data-quick-msbg="off">일반 배경</button>` +
+        `</div>`;
     } else {
       $("chapterVerMeta").textContent = data.primaryLabel;
     }
@@ -7723,8 +7791,35 @@ html[data-manuscript] #view-reader .chapter-footer {
       const btn = e.target.closest("[data-set-theme]");
       if (!btn) return;
       state.userData.prefs.theme = btn.dataset.setTheme;
+      // If user explicitly chooses a regular theme while in manuscript mode, let their choice win!
+      if (state.manuscriptMode) {
+        state.userData.prefs.manuscriptBg = "off";
+        syncManuscriptEasterEgg();
+        renderChapter();
+      }
       applyPrefs();
       saveState();
+    });
+
+    $("manuscriptBgSelector").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-set-msbg]");
+      if (!btn) return;
+      state.userData.prefs.manuscriptBg = btn.dataset.setMsbg;
+      syncManuscriptEasterEgg();
+      applyPrefs();
+      if (state.chapterData && state.activeNav === "reader") renderChapter();
+      saveState();
+    });
+
+    $("chapterVerMeta").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-quick-msbg]");
+      if (!btn) return;
+      const val = btn.dataset.quickMsbg;
+      state.userData.prefs.manuscriptBg = val;
+      syncManuscriptEasterEgg();
+      applyPrefs();
+      renderChapter();
+      saveState(val === "off" ? "일반 배경으로 전환됨" : (val === "hebrew" ? "사해 사본 배경 적용됨" : "고대 양피지 배경 적용됨"));
     });
 
     $("fontSelector").addEventListener("click", (e) => {

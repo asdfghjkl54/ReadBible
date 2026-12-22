@@ -39,6 +39,7 @@
       },
       prefs: {
         theme: "paper",
+        manuscriptBg: "auto",
         fontFamily: "sans",
         fontSize: 16,
         lineHeight: 1.8,
