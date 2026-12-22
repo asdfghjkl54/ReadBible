@@ -16,5 +16,11 @@
     "label": "ESV",
     "shortLabel": "ESV",
     "path": "BibleApp/bibles/ESV.json"
+  },
+  {
+    "key": "bibles:NIV.json",
+    "label": "NIV",
+    "shortLabel": "NIV",
+    "path": "BibleApp/bibles/NIV.json"
   }
 ]

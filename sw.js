@@ -1,4 +1,4 @@
-const CACHE_NAME = "readbible-v3.4.0";
+const CACHE_NAME = "readbible-v3.5.0";
 const APP_SHELL = [
   "./",
   "./index.html",

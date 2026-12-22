@@ -73,8 +73,11 @@
     deleteConfirmId: null,
     customFonts: [],
     isAdmin: false,
-    cloudCatalog: []
+    cloudCatalog: [],
+    loadingBibleKey: "",
+    userTouchedVersion: false
   };
+  let chapterLoadToken = 0;
 
   function $(id) { return document.getElementById(id); }
 
@@ -277,14 +280,24 @@
         const remoteTs = Date.parse(remote.updatedAt || remote.data.updatedAt || 0) || 0;
         const localTs = Date.parse(state.userData.updatedAt || 0) || 0;
         if (opts.forcePull || remoteTs >= localTs || !localHasProgress) {
+          const prevActive = state.userData.config.activeBibleKey;
+          const prevCompare = state.userData.config.compareBibleKey;
+          const prevCmpOn = state.userData.config.compareEnabled;
+          const prevLayout = state.userData.config.compareLayout;
           state.userData = ReadBibleStorage.normalizeUserData(remote.data);
+          if (state.userTouchedVersion && !opts.forcePull) {
+            state.userData.config.activeBibleKey = prevActive;
+            state.userData.config.compareBibleKey = prevCompare;
+            state.userData.config.compareEnabled = prevCmpOn;
+            state.userData.config.compareLayout = prevLayout;
+          }
           reconcileBibleKeys();
           state.userData.updatedAt = remote.updatedAt || new Date().toISOString();
           await backend.saveUserData(state.userData);
           applyPrefs();
           renderVersionControls();
           const cur = state.userData.reading.current || { b: 0, c: 1 };
-          await loadChapter(cur.b, cur.c);
+          await loadChapter(cur.b, cur.c, null, { preserveScroll: true });
         } else {
           await ReadBibleCloud.push(state.userData, cfg);
         }
@@ -457,8 +470,9 @@
     if (otherBibles.length > 0) {
       quickWrap.innerHTML = otherBibles.map((b) => {
         const isActive = compareOn && b.key === cfg.compareBibleKey;
+        const isLoading = state.loadingBibleKey === b.key;
         const label = b.shortLabel || b.label;
-        return `<button class="cmp-quick-chip ${isActive ? "active" : ""}" type="button" data-quick-compare="${esc(b.key)}" title="${isActive ? "한 번 더 탭하면 대조 끄기" : `${esc(b.label)} 대조 켜기`}">${esc(label)}</button>`;
+        return `<button class="cmp-quick-chip ${isActive ? "active" : ""} ${isLoading ? "loading" : ""}" type="button" data-quick-compare="${esc(b.key)}" title="${isActive ? "한 번 더 탭하면 대조 끄기" : `${esc(b.label)} 대조 켜기`}">${esc(label)}${isLoading ? "…" : ""}</button>`;
       }).join("");
     } else {
       quickWrap.innerHTML = "";
@@ -606,17 +620,33 @@
     }
   }
 
-  async function loadChapter(b, c, scrollToVerse) {
+  async function loadChapter(b, c, scrollToVerse, opts = {}) {
     if (!state.bibles.length) {
       renderEmptyBibleOnboarding();
       return;
     }
     const meta = state.books[b] || BibleEngine.DEFAULT_BOOKS_META[b];
     const safeC = Math.max(1, Math.min(c, meta.c));
+    const myToken = ++chapterLoadToken;
+    const savedScrollY = opts.preserveScroll ? (window.scrollY || window.pageYOffset || 0) : 0;
     clearSelection();
 
     state.userData.reading.current = { b, c: safeC, v: scrollToVerse || 1 };
-    const data = await backend.getChapter(b, safeC);
+    let data;
+    try {
+      data = await backend.getChapter(b, safeC);
+    } catch (err) {
+      if (myToken !== chapterLoadToken) return;
+      state.loadingBibleKey = "";
+      renderVersionControls();
+      showToast(navigator.onLine ? (err.message || "역본 불러오기 실패") : "오프라인 상태입니다. 온라인일 때 1회 열면 기기에 저장됩니다.");
+      return;
+    }
+
+    // Ignore stale response if user already tapped another translation/chapter
+    if (myToken !== chapterLoadToken) return;
+
+    state.loadingBibleKey = "";
     state.chapterData = data;
 
     // Save compact snippet for iOS Widget ("reading" mode)
@@ -630,6 +660,7 @@
       };
     }
     saveState();
+    renderVersionControls();
     renderChapter();
 
     if (scrollToVerse) {
@@ -645,8 +676,12 @@
           }, 1400);
         }
       });
+    } else if (opts.preserveScroll) {
+      window.scrollTo({ top: savedScrollY, behavior: "instant" });
+      updateScrollReveal();
     } else {
       window.scrollTo({ top: 0, behavior: "instant" });
+      updateScrollReveal();
     }
   }
 
@@ -672,7 +707,7 @@
       pWords: Array.from(el.querySelectorAll(".rw")),
       cWords: Array.from(el.querySelectorAll(".rw-cmp"))
     }));
-    scheduleScrollReveal();
+    updateScrollReveal();
   }
 
   function scheduleScrollReveal() {
@@ -799,13 +834,13 @@
     $("currentChapterDoneMark").classList.toggle("hidden", !isDone);
 
     $("chapterVerMeta").textContent = compareOn
-      ? `${data.primaryShort} · ${data.compareShort} 대조`
+      ? `메인 ${data.primaryLabel} · 대조 ${data.compareLabel}`
       : data.primaryLabel;
 
     $("sideHeader").classList.toggle("hidden", !isSide);
     if (isSide) {
-      $("sideColPrimary").textContent = data.primaryLabel;
-      $("sideColCompare").textContent = data.compareLabel;
+      $("sideColPrimary").innerHTML = `<span class="side-role-tag">메인</span>${esc(data.primaryLabel)}`;
+      $("sideColCompare").innerHTML = `<span class="side-role-tag">대조</span>${esc(data.compareLabel)}`;
     }
 
     const savedRefSet = new Set(state.userData.verses.map((v) => `${v.b}-${v.c}-${v.v}`));
@@ -814,6 +849,7 @@
     const notes = state.userData.notes || {};
 
     const listEl = $("verseList");
+    listEl.classList.toggle("is-comparing", compareOn);
     if (!data.verses.length) {
       listEl.innerHTML = '<div class="empty">이 장의 본문 데이터가 없습니다.</div>';
     } else {
@@ -836,12 +872,12 @@
           bodyHtml = `
             <div class="verse-side-grid">
               <div class="verse-side-col"><span class="verse-num">${esc(row.v)}</span>${pHtml}</div>
-              <div class="verse-side-col secondary">${cHtml}</div>
+              <div class="verse-side-col secondary"><span class="verse-num">${esc(row.v)}</span>${cHtml}</div>
             </div>
           `;
         } else {
           bodyHtml = `
-            <div class="verse-primary"><span class="verse-num">${esc(row.v)}</span>${pHtml}</div>
+            <div class="verse-primary"><span class="verse-num">${esc(row.v)}</span>${compareOn ? `<span class="verse-main-tag">${esc(data.primaryShort)}</span>` : ""}${pHtml}</div>
             ${compareOn ? `<div class="verse-compare-stacked"><span class="compare-tag">${esc(data.compareShort)}</span>${cHtml}</div>` : ""}
           `;
         }
@@ -1563,22 +1599,32 @@
       if (!btn) return;
       const key = BibleEngine.normalizeKey(btn.dataset.quickCompare);
       const cfg = state.userData.config;
+      state.userTouchedVersion = true;
+
+      // Ignore accidental re-tap on the exact bible currently downloading
+      if (state.loadingBibleKey === key) return;
+
       const alreadyActive = !!cfg.compareEnabled && cfg.compareBibleKey === key;
       if (alreadyActive) {
-        // Tap active compare pill again -> instant OFF (single translation)
         cfg.compareEnabled = false;
+        state.loadingBibleKey = "";
         renderVersionControls();
-        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c, null, { preserveScroll: true });
         showToast("대조 끄기 (단일 역본)");
       } else {
-        // 1-tap instant switch to selected compare translation
+        const target = state.bibles.find((b) => b.key === key);
         cfg.compareEnabled = true;
         cfg.compareBibleKey = key;
+        if (target && !target.offlineReady) {
+          state.loadingBibleKey = key;
+          showToast(`${target.label} 내려받아 기기에 저장하는 중...`);
+        }
         renderVersionControls();
-        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c, null, { preserveScroll: true });
         updateOfflineBadge();
-        const target = state.bibles.find((b) => b.key === key);
-        showToast(`${target ? target.label : "대조"} 대조 적용됨`);
+        if (state.userData.config.compareBibleKey === key && state.userData.config.compareEnabled) {
+          showToast(`${target ? target.label : "대조"} 대조 적용됨`);
+        }
       }
     });
     $("versionSheetCloseBtn").addEventListener("click", closeVersionSheet);
@@ -1589,9 +1635,8 @@
     $("versionSheetMainList").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-pick-main]");
       if (!btn) return;
-      await handleVersionChange("primary", btn.dataset.pickMain);
       closeVersionSheet();
-      showToast("메인 역본 변경됨");
+      await handleVersionChange("primary", btn.dataset.pickMain);
     });
 
     $("versionSheetCompareSwitch").addEventListener("click", async () => {
@@ -1599,6 +1644,7 @@
         showToast("비교할 두 번째 역본이 없습니다");
         return;
       }
+      state.userTouchedVersion = true;
       const cfg = state.userData.config;
       const nextOn = !(cfg.compareEnabled && cfg.compareBibleKey);
       cfg.compareEnabled = nextOn;
@@ -1608,29 +1654,29 @@
       }
       renderVersionControls();
       renderVersionSheet();
-      await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+      await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c, null, { preserveScroll: true });
       showToast(nextOn ? "두 역본 대조 켜짐" : "대조 꺼짐 (단일 역본 보기)");
     });
 
     $("versionSheetCompareList").addEventListener("click", async (e) => {
       const btn = e.target.closest("[data-pick-compare]");
       if (!btn) return;
-      const key = btn.dataset.pickCompare;
-      state.userData.config.compareEnabled = true;
-      await handleVersionChange("compare", key);
       closeVersionSheet();
-      showToast("대조 역본 적용됨");
+      state.userData.config.compareEnabled = true;
+      await handleVersionChange("compare", btn.dataset.pickCompare);
     });
 
     async function swapMainAndCompare() {
       const cfg = state.userData.config;
       if (!cfg.compareBibleKey || !cfg.compareEnabled) return;
+      state.userTouchedVersion = true;
       const tmp = cfg.activeBibleKey;
       cfg.activeBibleKey = cfg.compareBibleKey;
       cfg.compareBibleKey = tmp;
       renderVersionControls();
-      await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
-      showToast("메인 역본과 대조 역본을 바꿨습니다");
+      await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c, null, { preserveScroll: true });
+      const mainObj = state.bibles.find((b) => b.key === cfg.activeBibleKey);
+      showToast(`메인: ${mainObj ? mainObj.label : ""}로 전환됨`);
     }
 
     $("swapVersionsBtn").addEventListener("click", swapMainAndCompare);
@@ -2555,6 +2601,9 @@
   async function handleVersionChange(role, newKey) {
     const cfg = state.userData.config;
     const norm = BibleEngine.normalizeKey(newKey);
+    state.userTouchedVersion = true;
+    const target = state.bibles.find((b) => b.key === norm);
+
     if (role === "primary") {
       if (norm === cfg.compareBibleKey) {
         cfg.compareBibleKey = cfg.activeBibleKey;
@@ -2566,9 +2615,17 @@
       }
       cfg.compareBibleKey = norm;
     }
+
+    if (target && !target.offlineReady) {
+      state.loadingBibleKey = norm;
+      showToast(`${target.label} 내려받아 기기에 저장하는 중...`);
+    }
     renderVersionControls();
-    await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+    await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c, null, { preserveScroll: true });
     updateOfflineBadge();
+    if (target) {
+      showToast(role === "primary" ? `메인: ${target.label} 적용됨` : `대조: ${target.label} 적용됨`);
+    }
   }
 
   // --- Bootstrap ---

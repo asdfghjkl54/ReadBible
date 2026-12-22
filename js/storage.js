@@ -240,6 +240,7 @@
     constructor() {
       this.biblesMeta = [];
       this.bibleCache = new Map();
+      this.loadingPromises = new Map();
       this.userData = createDefaultUserData();
     }
 
@@ -432,49 +433,59 @@
       if (!key) return null;
       const normKey = BibleEngine.normalizeKey(key);
       if (this.bibleCache.has(normKey)) return this.bibleCache.get(normKey);
+      if (this.loadingPromises.has(normKey)) return await this.loadingPromises.get(normKey);
 
       const meta = this.biblesMeta.find((b) => b.key === normKey);
       if (!meta) return null;
 
-      // 1. Try IndexedDB first (instant offline load, 0 network)
-      const cached = await idbGet(normKey);
-      if (cached && cached.data) {
-        const indexed = BibleEngine.indexBible(normKey, cached.label || meta.label, cached.data);
-        this.bibleCache.set(normKey, indexed);
-        meta.offlineReady = true;
-        meta.label = indexed.label;
-        meta.shortLabel = indexed.shortLabel;
-        return indexed;
-      }
+      const task = (async () => {
+        // 1. Try IndexedDB first (instant offline load, 0 network)
+        const cached = await idbGet(normKey);
+        if (cached && cached.data) {
+          const indexed = BibleEngine.indexBible(normKey, cached.label || meta.label, cached.data);
+          this.bibleCache.set(normKey, indexed);
+          meta.offlineReady = true;
+          meta.label = indexed.label;
+          meta.shortLabel = indexed.shortLabel;
+          return indexed;
+        }
 
-      // 2. Fetch from Supabase Storage (if cloud-hosted) or static path, then save permanently to IndexedDB
-      let raw = null;
-      if (meta.storagePath && global.ReadBibleCloud) {
-        raw = await global.ReadBibleCloud.fetchCloudBibleJson(meta.storagePath);
-      } else if (meta.path) {
-        const encodedPath = "./" + meta.path.split("/").map(encodeURIComponent).join("/");
-        const res = await fetch(encodedPath);
-        if (!res.ok) throw new Error(`역본 파일 로드 실패 (${meta.label})`);
-        raw = await res.json();
+        // 2. Fetch from Supabase Storage (if cloud-hosted) or static path, then save permanently to IndexedDB
+        let raw = null;
+        if (meta.storagePath && global.ReadBibleCloud) {
+          raw = await global.ReadBibleCloud.fetchCloudBibleJson(meta.storagePath);
+        } else if (meta.path) {
+          const encodedPath = "./" + meta.path.split("/").map(encodeURIComponent).join("/");
+          const res = await fetch(encodedPath);
+          if (!res.ok) throw new Error(`역본 파일 로드 실패 (${meta.label})`);
+          raw = await res.json();
+        }
+        if (raw) {
+          const indexed = BibleEngine.indexBible(normKey, meta.label, raw);
+          this.bibleCache.set(normKey, indexed);
+          meta.offlineReady = true;
+          meta.label = indexed.label;
+          meta.shortLabel = indexed.shortLabel;
+          this.userData.config.versionNames[normKey] = indexed.label;
+          await idbPut({
+            key: normKey,
+            label: indexed.label,
+            shortLabel: indexed.shortLabel,
+            custom: false,
+            cachedAt: new Date().toISOString(),
+            data: raw
+          });
+          return indexed;
+        }
+        return null;
+      })();
+
+      this.loadingPromises.set(normKey, task);
+      try {
+        return await task;
+      } finally {
+        this.loadingPromises.delete(normKey);
       }
-      if (raw) {
-        const indexed = BibleEngine.indexBible(normKey, meta.label, raw);
-        this.bibleCache.set(normKey, indexed);
-        meta.offlineReady = true;
-        meta.label = indexed.label;
-        meta.shortLabel = indexed.shortLabel;
-        this.userData.config.versionNames[normKey] = indexed.label;
-        idbPut({
-          key: normKey,
-          label: indexed.label,
-          shortLabel: indexed.shortLabel,
-          custom: false,
-          cachedAt: new Date().toISOString(),
-          data: raw
-        });
-        return indexed;
-      }
-      return null;
     }
 
     async cacheAllOffline(onProgress) {
@@ -575,10 +586,14 @@
     }
 
     async getChapter(b, c) {
-      const primary = await this.ensureBibleLoaded(this.userData.config.activeBibleKey);
-      const compare = (this.userData.config.compareEnabled && this.userData.config.compareBibleKey)
-        ? await this.ensureBibleLoaded(this.userData.config.compareBibleKey)
+      const activeKey = this.userData.config.activeBibleKey;
+      const compareKey = (this.userData.config.compareEnabled && this.userData.config.compareBibleKey && this.userData.config.compareBibleKey !== activeKey)
+        ? this.userData.config.compareBibleKey
         : null;
+      const [primary, compare] = await Promise.all([
+        this.ensureBibleLoaded(activeKey),
+        compareKey ? this.ensureBibleLoaded(compareKey) : Promise.resolve(null)
+      ]);
       const verses = BibleEngine.alignChapterVerses(primary, compare, b, c);
       return {
         b,
