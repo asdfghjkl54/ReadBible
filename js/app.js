@@ -369,37 +369,97 @@
     }
   }
 
-  // --- Version Selectors ---
+  // --- Version Selectors & Dedicated Main/Compare Picker Sheet ---
   function renderVersionControls() {
     const cfg = state.userData.config;
+    const hasAny = state.bibles.length > 0;
     const hasMulti = state.bibles.length > 1;
-    const compareOn = hasMulti && !!cfg.compareEnabled;
+    const compareOn = hasMulti && !!cfg.compareEnabled && !!cfg.compareBibleKey;
 
-    $("compareToggleBtn").classList.toggle("active", compareOn);
-    $("compareToggleBtn").disabled = !hasMulti;
-    $("compareBar").classList.toggle("hidden", !compareOn);
+    const mainBible = state.bibles.find((b) => b.key === cfg.activeBibleKey) || state.bibles[0];
+    const cmpBible = compareOn ? state.bibles.find((b) => b.key === cfg.compareBibleKey) : null;
+
+    $("versionStrip").classList.toggle("hidden", !hasAny);
+    $("mainVerBtnLabel").textContent = mainBible ? mainBible.label : "역본 없음";
+    $("swapVersionsBtn").classList.toggle("hidden", !compareOn);
+    $("compareVerBtn").classList.toggle("hidden", !compareOn);
+    if (cmpBible) $("compareVerBtnLabel").textContent = cmpBible.shortLabel || cmpBible.label;
+    $("addCompareBtn").classList.toggle("hidden", compareOn);
+    $("addCompareBtn").textContent = hasMulti ? "+ 대조 선택" : "+ 역본 추가";
+    $("compareLayoutSeg").classList.toggle("hidden", !compareOn);
 
     const optionsHtml = state.bibles.map((b) =>
       `<option value="${esc(b.key)}">${esc(b.label)}</option>`
     ).join("");
 
-    ["primaryVersionSelect", "sheetPrimaryVer"].forEach((id) => {
-      const sel = $(id);
-      sel.innerHTML = optionsHtml;
-      sel.value = cfg.activeBibleKey;
+    const pSel = $("sheetPrimaryVer");
+    pSel.innerHTML = optionsHtml || `<option value="">역본 없음</option>`;
+    if (cfg.activeBibleKey) pSel.value = cfg.activeBibleKey;
+
+    const cSel = $("sheetCompareVer");
+    cSel.innerHTML = hasMulti
+      ? `<option value="__none__">사용 안 함 (단일 역본)</option>` + optionsHtml
+      : `<option value="__none__">비교 역본 없음 (파일 추가 가능)</option>`;
+    cSel.value = compareOn ? cfg.compareBibleKey : "__none__";
+    cSel.disabled = !hasMulti;
+
+    const layoutVal = cfg.compareLayout || "stacked";
+    document.querySelectorAll("#compareLayoutSeg button, #versionSheetLayoutSeg button").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.layout === layoutVal);
     });
 
-    ["compareVersionSelect", "sheetCompareVer"].forEach((id) => {
-      const sel = $(id);
-      sel.innerHTML = hasMulti
-        ? optionsHtml
-        : `<option value="">비교 역본 없음 (파일 추가 가능)</option>`;
-      if (hasMulti && cfg.compareBibleKey) sel.value = cfg.compareBibleKey;
-      sel.disabled = !hasMulti;
-    });
+    if (!$("versionSheet").classList.contains("hidden")) {
+      renderVersionSheet();
+    }
+  }
 
-    document.querySelectorAll("#compareLayoutSeg button").forEach((btn) => {
-      btn.classList.toggle("active", btn.dataset.layout === (cfg.compareLayout || "stacked"));
+  function openVersionSheet() {
+    renderVersionSheet();
+    $("versionSheet").classList.remove("hidden");
+  }
+
+  function closeVersionSheet() {
+    $("versionSheet").classList.add("hidden");
+  }
+
+  function renderVersionSheet() {
+    const cfg = state.userData.config;
+    const compareOn = state.bibles.length > 1 && !!cfg.compareEnabled && !!cfg.compareBibleKey;
+
+    $("versionSheetMainList").innerHTML = state.bibles.map((b) => {
+      const active = b.key === cfg.activeBibleKey;
+      return `
+        <button class="ver-option-btn ${active ? "active" : ""}" type="button" data-pick-main="${esc(b.key)}">
+          <span>${esc(b.label)}</span>
+          <span class="ver-option-meta">${active ? "선택됨" : "메인으로"}</span>
+        </button>
+      `;
+    }).join("") || '<div style="font-size:13.5px;color:var(--ink-muted);">불러온 역본이 없습니다. 아래에서 성경 파일을 추가해 주세요.</div>';
+
+    const noneActive = !compareOn;
+    const cmpItems = [
+      `<button class="ver-option-btn ${noneActive ? "active" : ""}" type="button" data-pick-compare="__none__">
+        <span>대조 끄기 (단일 역본으로 읽기)</span>
+        <span class="ver-option-meta">${noneActive ? "선택됨" : ""}</span>
+      </button>`
+    ];
+    for (const b of state.bibles) {
+      const active = compareOn && b.key === cfg.compareBibleKey;
+      const isMain = b.key === cfg.activeBibleKey;
+      cmpItems.push(`
+        <button class="ver-option-btn ${active ? "active" : ""}" type="button" data-pick-compare="${esc(b.key)}">
+          <span>${esc(b.label)}</span>
+          <span class="ver-option-meta">${active ? "대조 중" : (isMain ? "메인 ⇄ 스왑" : "대조로")}</span>
+        </button>
+      `);
+    }
+    $("versionSheetCompareList").innerHTML = cmpItems.join("");
+    $("versionSheetSwapBtn").disabled = !compareOn;
+    $("versionSheetAddWrap").classList.toggle("hidden", state.env !== "pwa");
+
+    const layoutVal = cfg.compareLayout || "stacked";
+    document.querySelectorAll("#versionSheetLayoutSeg button").forEach((btn) => {
+      btn.classList.toggle("active", btn.dataset.layout === layoutVal);
     });
   }
 
@@ -1404,40 +1464,85 @@
     $("wordmarkHomeBtn").addEventListener("click", openPickerSheet);
     $("wordmarkOtherBtn").addEventListener("click", () => switchNav("reader"));
     $("bookPickerBtn").addEventListener("click", openPickerSheet);
-    $("compareToggleBtn").addEventListener("click", async () => {
-      if (state.bibles.length < 2) {
-        showToast("비교할 두 번째 역본을 추가해 주세요");
-        return;
-      }
-      state.userData.config.compareEnabled = !state.userData.config.compareEnabled;
-      renderVersionControls();
-      await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
-      showToast(state.userData.config.compareEnabled ? "두 역본 대조 ON" : "단일 역본 보기");
+
+    // Main / Compare version strip & dedicated version sheet
+    $("mainVerBtn").addEventListener("click", openVersionSheet);
+    $("compareVerBtn").addEventListener("click", openVersionSheet);
+    $("addCompareBtn").addEventListener("click", openVersionSheet);
+    $("versionSheetCloseBtn").addEventListener("click", closeVersionSheet);
+    $("versionSheet").addEventListener("click", (e) => {
+      if (e.target.id === "versionSheet") closeVersionSheet();
     });
 
-    $("primaryVersionSelect").addEventListener("change", (e) => handleVersionChange("primary", e.target.value));
-    $("sheetPrimaryVer").addEventListener("change", (e) => handleVersionChange("primary", e.target.value));
-    $("compareVersionSelect").addEventListener("change", (e) => handleVersionChange("compare", e.target.value));
-    $("sheetCompareVer").addEventListener("change", (e) => handleVersionChange("compare", e.target.value));
+    $("versionSheetMainList").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-pick-main]");
+      if (!btn) return;
+      await handleVersionChange("primary", btn.dataset.pickMain);
+      renderVersionSheet();
+      showToast("메인 역본 변경됨");
+    });
 
-    $("swapVersionsBtn").addEventListener("click", async () => {
+    $("versionSheetCompareList").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-pick-compare]");
+      if (!btn) return;
+      const key = btn.dataset.pickCompare;
+      if (key === "__none__") {
+        state.userData.config.compareEnabled = false;
+        renderVersionControls();
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+        showToast("단일 역본 보기");
+      } else {
+        state.userData.config.compareEnabled = true;
+        await handleVersionChange("compare", key);
+        showToast("대조 역본 변경됨");
+      }
+      renderVersionSheet();
+    });
+
+    async function swapMainAndCompare() {
       const cfg = state.userData.config;
-      if (!cfg.compareBibleKey) return;
+      if (!cfg.compareBibleKey || !cfg.compareEnabled) return;
       const tmp = cfg.activeBibleKey;
       cfg.activeBibleKey = cfg.compareBibleKey;
       cfg.compareBibleKey = tmp;
       renderVersionControls();
       await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
-      showToast("주 역본과 비교 역본을 바꿨습니다");
+      showToast("메인 역본과 대조 역본을 바꿨습니다");
+    }
+
+    $("swapVersionsBtn").addEventListener("click", swapMainAndCompare);
+    $("versionSheetSwapBtn").addEventListener("click", swapMainAndCompare);
+
+    $("sheetPrimaryVer").addEventListener("change", (e) => handleVersionChange("primary", e.target.value));
+    $("sheetCompareVer").addEventListener("change", async (e) => {
+      if (e.target.value === "__none__") {
+        state.userData.config.compareEnabled = false;
+        renderVersionControls();
+        await loadChapter(state.userData.reading.current.b, state.userData.reading.current.c);
+      } else {
+        state.userData.config.compareEnabled = true;
+        await handleVersionChange("compare", e.target.value);
+      }
     });
 
-    $("compareLayoutSeg").addEventListener("click", (e) => {
+    function handleLayoutClick(e) {
       const btn = e.target.closest("[data-layout]");
       if (!btn) return;
       state.userData.config.compareLayout = btn.dataset.layout;
       renderVersionControls();
       renderChapter();
       saveState();
+    }
+
+    $("compareLayoutSeg").addEventListener("click", handleLayoutClick);
+    $("versionSheetLayoutSeg").addEventListener("click", handleLayoutClick);
+
+    $("versionSheetUploadInput").addEventListener("change", async (e) => {
+      if (e.target.files && e.target.files.length) {
+        await importBibleFiles(e.target.files);
+        renderVersionSheet();
+        e.target.value = "";
+      }
     });
 
     // Display settings sheet
@@ -2208,8 +2313,15 @@
   async function init() {
     if (ReadBibleStorage.isScriptableEnv()) {
       document.body.classList.add("scriptable-env");
-    } else if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
-      navigator.serviceWorker.register("./sw.js").catch(() => {});
+    } else {
+      const isIOSStandalone = window.navigator.standalone === true ||
+        (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches && /iPhone|iPad|iPod/i.test(navigator.userAgent));
+      if (isIOSStandalone) {
+        document.body.classList.add("ios-standalone");
+      }
+      if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      }
     }
 
     bindEvents();

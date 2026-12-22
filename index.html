@@ -32,20 +32,28 @@
             <span class="status-badge-text" id="currentChapterTitle">창세기 1장</span>
             <span style="color:var(--ink-graphite);font-size:11px;">▾</span>
           </button>
-          <button class="text-link-btn" id="compareToggleBtn" type="button" title="두 역본 대조 켜기/끄기">대조</button>
           <button class="text-link-btn" id="focusModeBtn" type="button" title="스크롤 포커스 모드 열기"><span class="focus-btn-dot hidden" id="focusBtnDot"></span>포커스</button>
           <button class="text-link-btn" id="displaySettingsBtn" type="button" title="읽기 설정">Aa</button>
         </div>
       </div>
 
-      <!-- Quiet Dual-Translation Selector Row -->
-      <div class="compare-bar hidden" id="compareBar">
-        <div class="compare-pair">
-          <select class="ver-select" id="primaryVersionSelect" aria-label="주 역본"></select>
-          <button class="swap-btn" id="swapVersionsBtn" type="button" title="두 역본 위치 바꾸기">⇄</button>
-          <select class="ver-select secondary" id="compareVersionSelect" aria-label="비교 역본"></select>
+      <!-- Always-accessible Main & Compare Translation Strip -->
+      <div class="version-strip" id="versionStrip">
+        <div class="version-pair">
+          <button class="ver-pill-btn" id="mainVerBtn" type="button" title="메인 역본 선택">
+            <span class="ver-role">메인</span>
+            <span class="ver-name" id="mainVerBtnLabel">개역개정</span>
+            <span style="color:var(--ink-graphite);font-size:10px;">▾</span>
+          </button>
+          <button class="swap-btn hidden" id="swapVersionsBtn" type="button" title="메인·대조 역본 바꾸기">⇄</button>
+          <button class="ver-pill-btn secondary hidden" id="compareVerBtn" type="button" title="대조 역본 선택">
+            <span class="ver-role">대조</span>
+            <span class="ver-name" id="compareVerBtnLabel">흠정역</span>
+            <span style="color:var(--ink-graphite);font-size:10px;">▾</span>
+          </button>
+          <button class="ver-pill-btn add-compare" id="addCompareBtn" type="button">+ 대조 선택</button>
         </div>
-        <div class="layout-seg" id="compareLayoutSeg">
+        <div class="layout-seg hidden" id="compareLayoutSeg">
           <button type="button" data-layout="stacked" class="active">상하</button>
           <button type="button" data-layout="side">좌우</button>
         </div>
@@ -422,11 +430,41 @@
         <button class="btn btn-sm" id="openFocusFromDisplayBtn" type="button" style="background:var(--bg);">커스텀 →</button>
       </div>
 
-      <div class="section-label">주 역본 선택</div>
+      <div class="section-label">메인 역본</div>
       <select class="input" id="sheetPrimaryVer" style="width:100%;background:var(--bg);"></select>
 
-      <div class="section-label">비교 역본 선택</div>
+      <div class="section-label">대조 역본</div>
       <select class="input" id="sheetCompareVer" style="width:100%;background:var(--bg);"></select>
+    </div>
+  </div>
+
+  <!-- Sheet: Dedicated Main & Compare Translation Picker -->
+  <div class="sheet-backdrop hidden" id="versionSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">역본 선택 · 대조 설정</div>
+        <button class="text-link-btn" id="versionSheetCloseBtn" type="button">닫기</button>
+      </div>
+
+      <div class="section-label" style="margin-top:0;">메인 역본 (주 본문)</div>
+      <div class="ver-option-list" id="versionSheetMainList"></div>
+
+      <div class="section-label">대조 역본 (함께 비교)</div>
+      <div class="ver-option-list" id="versionSheetCompareList"></div>
+
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:20px;padding-top:16px;border-top:1px solid var(--hairline);">
+        <button class="btn btn-sm" id="versionSheetSwapBtn" type="button" style="background:var(--bg);">메인 ⇄ 대조 바꾸기</button>
+        <div class="layout-seg" id="versionSheetLayoutSeg">
+          <button type="button" data-layout="stacked" class="active">상하 대조</button>
+          <button type="button" data-layout="side">좌우 대조</button>
+        </div>
+      </div>
+      <div id="versionSheetAddWrap" style="margin-top:12px;">
+        <label class="btn btn-sm" style="background:var(--bg);cursor:pointer;width:100%;">
+          + 새 역본 파일 추가 (JSON / TXT / CSV)
+          <input type="file" id="versionSheetUploadInput" accept=".json,.txt,.csv,.tsv" multiple class="hidden" />
+        </label>
+      </div>
     </div>
   </div>
 

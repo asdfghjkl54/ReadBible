@@ -113,6 +113,24 @@
   --nav-h: 60px;
 }
 
+/* iPhone Dynamic Island & Notch Standalone PWA Protection (clears clock, island, signal, battery) */
+@media (display-mode: standalone) and (pointer: coarse) {
+  :root {
+    --safe-top: max(env(safe-area-inset-top, 0px), 59px);
+    --safe-bottom: max(env(safe-area-inset-bottom, 0px), 22px);
+  }
+}
+
+body.ios-standalone {
+  --safe-top: max(env(safe-area-inset-top, 0px), 59px);
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 22px);
+}
+
+body.scriptable-env {
+  --safe-top: max(env(safe-area-inset-top, 0px), 62px);
+  --safe-bottom: max(env(safe-area-inset-bottom, 0px), 22px);
+}
+
 /* Optional Warm Cream Paper Theme */
 [data-theme="sepia"] {
   --bg: #f1ede4;
@@ -195,10 +213,6 @@ body {
   padding-bottom: calc(var(--nav-h) + var(--safe-bottom) + 32px);
 }
 
-body.scriptable-env .topbar {
-  padding-top: calc(max(var(--safe-top), 54px) + 8px);
-}
-
 .hidden { display: none !important; }
 
 button, select, input, textarea {
@@ -246,16 +260,16 @@ button { cursor: pointer; }
 }
 
 /* ============================================================================
- * Minimal Transparent Header Bar (DESIGN.md: ~64px, no fill, no border, no shadow)
+ * Minimal Transparent Header Bar (Dynamic Island & Status Bar Safe)
  * ============================================================================ */
 .topbar {
   position: sticky;
   top: 0;
   z-index: 30;
   background: var(--bg-glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  padding: calc(var(--safe-top) + 12px) 20px 12px;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  padding: calc(var(--safe-top) + 10px) 20px 10px;
 }
 
 .topbar-inner {
@@ -342,8 +356,8 @@ button { cursor: pointer; }
   cursor: not-allowed;
 }
 
-/* Dual-Translation Quiet Control Row */
-.compare-bar {
+/* Always-accessible Main & Compare Translation Strip */
+.version-strip {
   max-width: var(--page-max-width);
   margin: 10px auto 0;
   display: flex;
@@ -353,32 +367,56 @@ button { cursor: pointer; }
   flex-wrap: wrap;
 }
 
-.compare-pair {
+.version-pair {
   display: flex;
   align-items: center;
   gap: 6px;
   flex: 1;
   min-width: 0;
+  flex-wrap: wrap;
 }
 
-.ver-select {
-  appearance: none;
-  -webkit-appearance: none;
+.ver-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   border: none;
   background: var(--surface);
   color: var(--ink);
   border-radius: var(--radius-badges);
   padding: 5px 12px;
-  font-size: var(--text-caption);
+  font-size: 13px;
   font-weight: 500;
-  line-height: var(--leading-caption);
-  max-width: 155px;
+  line-height: 1.35;
+  max-width: 175px;
+  white-space: nowrap;
+}
+
+.ver-pill-btn .ver-role {
+  font-size: 11px;
+  font-weight: 400;
+  color: var(--ink-muted);
+}
+
+.ver-pill-btn .ver-name {
+  overflow: hidden;
   text-overflow: ellipsis;
 }
 
-.ver-select.secondary {
+.ver-pill-btn.secondary {
   background: var(--surface-muted);
   color: var(--ink-compare);
+}
+
+.ver-pill-btn.add-compare {
+  background: transparent;
+  color: var(--ink-muted);
+  padding: 5px 8px;
+  font-weight: 400;
+}
+
+.ver-pill-btn.add-compare:hover {
+  color: var(--ink);
 }
 
 .swap-btn {
@@ -409,7 +447,7 @@ button { cursor: pointer; }
   border: none;
   background: transparent;
   color: var(--ink-muted);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 400;
   padding: 4px 10px;
   border-radius: var(--radius-badges);
@@ -419,6 +457,44 @@ button { cursor: pointer; }
   background: var(--surface);
   color: var(--ink);
   font-weight: 500;
+}
+
+/* Version Picker Sheet Option List */
+.ver-option-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ver-option-btn {
+  width: 100%;
+  border: none;
+  background: var(--bg);
+  color: var(--ink);
+  border-radius: 12px;
+  padding: 12px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  font-size: 14.5px;
+  font-weight: 400;
+}
+
+.ver-option-btn.active {
+  background: var(--cta-bg);
+  color: var(--cta-ink);
+  font-weight: 500;
+}
+
+.ver-option-meta {
+  font-size: 12px;
+  color: var(--ink-muted);
+}
+
+.ver-option-btn.active .ver-option-meta {
+  color: var(--ink-graphite);
 }
 
 /* ============================================================================
@@ -715,10 +791,10 @@ button { cursor: pointer; }
   vertical-align: 1px;
 }
 
-/* Subtle sapphire scroll-progress hairline at very top of viewport */
+/* Subtle sapphire scroll-progress hairline right below iPhone safe-area / Dynamic Island */
 .reading-progress-bar {
   position: fixed;
-  top: 0;
+  top: var(--safe-top);
   left: 0;
   height: 2px;
   width: 0%;
@@ -1515,7 +1591,7 @@ mark.kw {
 .sheet {
   width: 100%;
   max-width: 600px;
-  max-height: 86dvh;
+  max-height: calc(100dvh - var(--safe-top) - 20px);
   overflow-y: auto;
   background: var(--surface);
   border-top-left-radius: 20px;
