@@ -632,9 +632,15 @@
     clearSelection();
 
     state.userData.reading.current = { b, c: safeC, v: scrollToVerse || 1 };
+    const cfg = state.userData.config;
+    const versionSnapshot = {
+      activeBibleKey: cfg.activeBibleKey,
+      compareBibleKey: cfg.compareBibleKey,
+      compareEnabled: !!cfg.compareEnabled
+    };
     let data;
     try {
-      data = await backend.getChapter(b, safeC);
+      data = await backend.getChapter(b, safeC, versionSnapshot);
     } catch (err) {
       if (myToken !== chapterLoadToken) return;
       state.loadingBibleKey = "";
@@ -1272,7 +1278,12 @@
     const q = (query || "").trim();
     if (!q) return;
     $("searchInfo").textContent = "검색 중...";
-    const res = await backend.search(q, state.searchScope);
+    const cfg = state.userData.config;
+    const res = await backend.search(q, state.searchScope, {
+      activeBibleKey: cfg.activeBibleKey,
+      compareBibleKey: cfg.compareBibleKey,
+      compareEnabled: !!cfg.compareEnabled
+    });
     state.lastSearch = res;
     renderSearchResults();
   }

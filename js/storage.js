@@ -379,13 +379,18 @@
       }
 
       // Preload primary + compare (from IndexedDB or Supabase Storage or bundled path)
+      const missingBundledKeys = new Set();
       try {
         await this.ensureBibleLoaded(this.userData.config.activeBibleKey);
-      } catch {}
+      } catch {
+        missingBundledKeys.add(this.userData.config.activeBibleKey);
+      }
       if (this.userData.config.compareEnabled && this.userData.config.compareBibleKey) {
         try {
           await this.ensureBibleLoaded(this.userData.config.compareBibleKey);
-        } catch {}
+        } catch {
+          missingBundledKeys.add(this.userData.config.compareBibleKey);
+        }
       }
 
       // Prune superseded duplicate IndexedDB records in background once cloud/primary loaded
@@ -395,8 +400,12 @@
         }
       }
 
-      // Keep cloud entries (downloadable on demand) + offlineReady entries; drop missing local bundled entries
-      const available = this.biblesMeta.filter((b) => b.offlineReady || b.cloud || this.bibleCache.has(b.key));
+      // Keep cloud entries, offlineReady entries, and non-404 bundled entries
+      const available = this.biblesMeta.filter((b) => {
+        if (b.offlineReady || b.cloud || this.bibleCache.has(b.key)) return true;
+        if (b.path && missingBundledKeys.size === 0) return true;
+        return false;
+      });
       if (available.length === 0) {
         this.biblesMeta = [];
         this.userData.config.activeBibleKey = "";
@@ -585,11 +594,17 @@
       };
     }
 
-    async getChapter(b, c) {
-      const activeKey = this.userData.config.activeBibleKey;
-      const compareKey = (this.userData.config.compareEnabled && this.userData.config.compareBibleKey && this.userData.config.compareBibleKey !== activeKey)
-        ? this.userData.config.compareBibleKey
-        : null;
+    async getChapter(b, c, versionOpts = null) {
+      const cfg = versionOpts || this.userData.config;
+      const activeKey = BibleEngine.normalizeKey(cfg.activeBibleKey || this.userData.config.activeBibleKey);
+      const cmpRaw = cfg.compareBibleKey ? BibleEngine.normalizeKey(cfg.compareBibleKey) : "";
+      const compareKey = (cfg.compareEnabled && cmpRaw && cmpRaw !== activeKey) ? cmpRaw : null;
+
+      // Keep backend config aligned with caller
+      this.userData.config.activeBibleKey = activeKey;
+      this.userData.config.compareBibleKey = cmpRaw;
+      this.userData.config.compareEnabled = !!cfg.compareEnabled;
+
       const [primary, compare] = await Promise.all([
         this.ensureBibleLoaded(activeKey),
         compareKey ? this.ensureBibleLoaded(compareKey) : Promise.resolve(null)
@@ -607,10 +622,13 @@
       };
     }
 
-    async search(query, scope) {
-      const primary = await this.ensureBibleLoaded(this.userData.config.activeBibleKey);
-      const compare = this.userData.config.compareBibleKey
-        ? await this.ensureBibleLoaded(this.userData.config.compareBibleKey)
+    async search(query, scope, versionOpts = null) {
+      const cfg = versionOpts || this.userData.config;
+      const activeKey = BibleEngine.normalizeKey(cfg.activeBibleKey || this.userData.config.activeBibleKey);
+      const cmpKey = cfg.compareBibleKey ? BibleEngine.normalizeKey(cfg.compareBibleKey) : "";
+      const primary = await this.ensureBibleLoaded(activeKey);
+      const compare = (cmpKey && cmpKey !== activeKey)
+        ? await this.ensureBibleLoaded(cmpKey)
         : null;
       return BibleEngine.searchBible(query, primary, compare, scope);
     }
@@ -719,22 +737,24 @@
       };
     }
 
-    async getChapter(b, c) {
+    async getChapter(b, c, versionOpts = null) {
+      const cfg = versionOpts || this.userData.config;
       return await this.callNative("getChapter", {
         b,
         c,
-        activeBibleKey: this.userData.config.activeBibleKey,
-        compareBibleKey: this.userData.config.compareBibleKey,
-        compareEnabled: !!this.userData.config.compareEnabled
+        activeBibleKey: cfg.activeBibleKey,
+        compareBibleKey: cfg.compareBibleKey,
+        compareEnabled: !!cfg.compareEnabled
       });
     }
 
-    async search(query, scope) {
+    async search(query, scope, versionOpts = null) {
+      const cfg = versionOpts || this.userData.config;
       return await this.callNative("search", {
         query,
         scope,
-        activeBibleKey: this.userData.config.activeBibleKey,
-        compareBibleKey: this.userData.config.compareBibleKey
+        activeBibleKey: cfg.activeBibleKey,
+        compareBibleKey: cfg.compareBibleKey
       });
     }
 
