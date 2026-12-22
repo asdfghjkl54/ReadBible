@@ -553,7 +553,7 @@ async function handleAction(reqId, action, payload) {
         try {
           const bObj = await loadBible(k);
           const text = getVerseTextForRange(bObj, payload.b, payload.c, payload.vStart, payload.vEnd);
-          out.push({ key: bObj.key, label: bObj.label, shortLabel: bObj.shortLabel, text: text || "" });
+          out.push({ key: bObj.key, label: bObj.label, shortLabel: bObj.shortLabel, text: text || "", missing: !text });
         } catch {}
       }
       await reply(reqId, out);

@@ -662,9 +662,7 @@
           results.push({ key: k, label: meta.label, shortLabel: meta.shortLabel, text: "", missing: true });
           continue;
         }
-        const chVerses = bible.byChapter.get(`${b}-${c}`) || [];
-        const matched = chVerses.filter((x) => x.vEnd >= vS && x.vStart <= vE);
-        const text = matched.map((x) => x.t).join(" ").trim();
+        const text = BibleEngine.getVerseTextForRange(bible, b, c, vS, vE).trim();
         results.push({
           key: k,
           label: bible.label || meta.label,
