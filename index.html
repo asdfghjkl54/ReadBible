@@ -15,7 +15,7 @@
   <link rel="stylesheet" href="./css/styles.css" />
 </head>
 <body>
-  <div class="reading-progress-bar" id="readingProgressBar" aria-hidden="true"></div>
+  <div class="safe-top-mask" aria-hidden="true"></div>
 
   <!-- Minimal Transparent Header Bar (DESIGN.md) -->
   <header class="topbar" id="topbar">
@@ -413,6 +413,7 @@
 
   <!-- Quiet Minimal Bottom Navigation -->
   <nav class="bottom-nav" aria-label="메인 메뉴">
+    <div class="reading-progress-bar" id="readingProgressBar" aria-hidden="true"></div>
     <div class="bottom-nav-inner">
       <button class="nav-item active" data-nav="reader" type="button">
         <svg viewBox="0 0 24 24"><path d="M2 5.5A2.5 2.5 0 0 1 4.5 3H12v17H4.5A2.5 2.5 0 0 0 2 22V5.5z"/><path d="M22 5.5A2.5 2.5 0 0 0 19.5 3H12v17h7.5A2.5 2.5 0 0 1 22 22V5.5z"/></svg>
