@@ -1749,6 +1749,7 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         <button class="wordmark-btn" id="wordmarkHomeBtn" type="button" title="성경 통독">
           <span class="sapphire-mark" aria-hidden="true"></span>
           <span>readbible</span>
+          <span class="ver-pill hidden" id="adminHeaderPill" style="margin-left:2px;background:var(--cta-bg);color:var(--cta-ink);font-size:10px;padding:1px 7px;">ADMIN</span>
         </button>
 
         <div class="topbar-right">
@@ -1939,54 +1940,95 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     <div class="section-label">완전 오프라인 역본 관리</div>
     <div class="card" id="offlineBiblesCard"></div>
 
-    <div class="section-label">클라우드 동기화 (Supabase · 무료)</div>
+    <div class="section-label">내 기기 간 동기화</div>
     <div class="card" id="cloudSyncCard">
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;">
         <div style="display:inline-flex;align-items:center;gap:8px;font-weight:500;font-size:15px;">
           <span class="sapphire-mark sm hidden" id="cloudStatusDot" aria-hidden="true"></span>
-          <span id="cloudStatusText">미연결 (로컬 오프라인 모드)</span>
+          <span id="cloudStatusText">자동 동기화 준비 중</span>
         </div>
         <span id="cloudLastSync" style="font-size:12px;color:var(--ink-muted);"></span>
       </div>
-      <div style="font-size:13px;color:var(--ink-compare);line-height:1.6;margin-bottom:14px;">
-        통독표·형광펜·묵상 메모·내 말씀을 PC·아이폰 PWA·위젯 간 실시간 동기화합니다. 성경 본문 파일은 기기에만 보관되며, 오프라인일 때는 자동으로 대기 후 연결 시 반영됩니다.
+      <div style="font-size:13px;color:var(--ink-compare);line-height:1.6;margin-bottom:12px;">
+        통독표·형광펜·묵상 메모·내 말씀이 나만의 코드로 안전하게 동기화됩니다. 오프라인일 때는 기기에 저장되고 온라인 시 자동 반영됩니다.
       </div>
-      <div style="display:flex;flex-direction:column;gap:8px;">
-        <input class="input" id="cloudUrlInput" type="url" placeholder="Supabase Project URL" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
-        <input class="input" id="cloudKeyInput" type="text" placeholder="Publishable / Anon Key" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
-        <div style="display:flex;gap:6px;">
-          <input class="input" id="cloudSyncKeyInput" type="text" placeholder="내 통독 동기화 코드 (8자 이상)" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
-          <button class="btn btn-sm" id="genSyncKeyBtn" type="button" style="background:var(--bg);white-space:nowrap;">자동 생성</button>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button class="btn btn-primary btn-sm" id="cloudSyncNowBtn" type="button">지금 동기화</button>
+        <button class="btn btn-sm" id="cloudCopyLinkBtn" type="button" style="background:var(--bg);">내 다른 기기 연결 링크 복사</button>
+        <button class="btn btn-sm" id="cloudExportScriptableBtn" type="button" style="background:var(--bg);">Scriptable 위젯 연동 저장</button>
+      </div>
+
+      <!-- Admin-only Advanced Supabase Connection Fields -->
+      <div id="adminCloudFields" class="hidden" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline);">
+        <div style="font-size:12.5px;color:var(--ink-muted);margin-bottom:8px;">고급 클라우드 연결 설정 (관리자)</div>
+        <div style="display:flex;flex-direction:column;gap:8px;">
+          <input class="input" id="cloudUrlInput" type="url" placeholder="Supabase Project URL" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+          <input class="input" id="cloudKeyInput" type="text" placeholder="Publishable / Anon Key" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+          <div style="display:flex;gap:6px;">
+            <input class="input" id="cloudSyncKeyInput" type="text" placeholder="내 통독 동기화 코드 (8자 이상)" style="background:var(--bg);padding:9px 14px;font-size:13.5px;" />
+            <button class="btn btn-sm" id="genSyncKeyBtn" type="button" style="background:var(--bg);white-space:nowrap;">자동 생성</button>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
+          <button class="btn btn-primary btn-sm" id="cloudConnectBtn" type="button">설정 저장 및 동기화</button>
+          <button class="btn btn-danger btn-sm" id="cloudDisconnectBtn" type="button">연결 해제</button>
         </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;">
-        <button class="btn btn-primary btn-sm" id="cloudConnectBtn" type="button">연결 및 동기화</button>
-        <button class="btn btn-sm hidden" id="cloudSyncNowBtn" type="button" style="background:var(--bg);">지금 동기화</button>
-        <button class="btn btn-sm hidden" id="cloudCopyLinkBtn" type="button" style="background:var(--bg);">다른 기기 연결 링크 복사</button>
-        <button class="btn btn-sm hidden" id="cloudExportScriptableBtn" type="button" style="background:var(--bg);">Scriptable 설정(bible-cloud.json) 저장</button>
-        <button class="btn btn-danger btn-sm hidden" id="cloudDisconnectBtn" type="button">연결 해제</button>
+    </div>
+
+    <!-- Admin-only Panel: Share vs Admin Links & Shared Cloud Bible Storage -->
+    <div id="adminPanel" class="hidden">
+      <div class="section-label">관리자 · 공유 주소 및 배포 역본 관리</div>
+      <div class="card">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;">
+          <div style="font-weight:500;font-size:15px;">공유용 / 관리용 주소</div>
+          <button class="btn btn-danger btn-sm" id="adminLogoutBtn" type="button">관리자 로그아웃</button>
+        </div>
+        <div style="font-size:13px;color:var(--ink-compare);line-height:1.6;margin-bottom:12px;">
+          <b>공유용 주소</b>로 접속한 지인은 파일 입력 없이 아래에 올려둔 역본이 자동으로 오프라인 저장되며, 개인별 통독 기록은 서로 완전히 격리됩니다.
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px;">
+          <button class="btn btn-primary btn-sm" id="copyShareUrlBtn" type="button">공유용 주소 복사</button>
+          <button class="btn btn-sm" id="copyAdminUrlBtn" type="button" style="background:var(--bg);">관리용 주소 복사 (#admin)</button>
+        </div>
+
+        <div style="padding-top:14px;border-top:1px solid var(--hairline);">
+          <div style="font-weight:500;font-size:14.5px;margin-bottom:6px;">공유용 역본 서버 (Supabase Storage)</div>
+          <div style="font-size:12.5px;color:var(--ink-muted);line-height:1.55;margin-bottom:12px;">
+            여기에 역본 파일(JSON/TXT/CSV)을 한 번 올려두면, 공유 주소를 연 모든 기기에 자동으로 내려받아집니다. *(저작권 역본은 개인·소수 지인 공유 범위 내에서만 사용해 주세요.)*
+          </div>
+          <div id="adminCloudBiblesList" style="margin-bottom:12px;"></div>
+          <label class="btn btn-primary btn-sm" style="cursor:pointer;">
+            + 공유용 역본 업로드 (복수 선택 가능)
+            <input type="file" id="adminUploadBibleInput" accept=".json,.txt,.csv,.tsv" multiple class="hidden" />
+          </label>
+        </div>
       </div>
     </div>
 
     <div class="section-label">로컬 백업 · Scriptable 수동 동기화</div>
     <div class="card">
       <div style="font-size:14px;color:var(--ink-compare);line-height:1.65;margin-bottom:14px;">
-        내 말씀·형광펜·묵상 메모·통독표를 <code>my_verses.json</code>으로 저장해 <b>iCloud Drive → Scriptable → BibleApp</b>에 넣으면 iOS 홈/잠금화면 위젯과 그대로 연동됩니다.
+        내 말씀·형광펜·묵상 메모·통독표를 <code>my_verses.json</code>으로 백업하거나 복원할 수 있습니다.
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <button class="btn btn-primary btn-sm" id="exportDataBtn" type="button">my_verses.json 내보내기</button>
+        <button class="btn btn-sm" id="exportDataBtn" type="button" style="background:var(--bg);">my_verses.json 내보내기</button>
         <label class="btn btn-sm" style="background:var(--bg);cursor:pointer;">
           백업 파일 불러오기
           <input type="file" id="importDataInput" accept=".json" class="hidden" />
         </label>
       </div>
-      <div style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline);">
+      <div id="adminPwaUrlWrap" class="hidden" style="margin-top:16px;padding-top:14px;border-top:1px solid var(--hairline);">
         <div style="font-size:13px;color:var(--ink-muted);margin-bottom:8px;">(선택) PWA 주소 — Scriptable 위젯에서 바로 이 웹앱 열기용</div>
         <div style="display:flex;gap:8px;">
-          <input class="input" id="pwaUrlInput" type="url" placeholder="https://내아이디.github.io/ReadBible/" style="background:var(--bg);padding:8px 14px;font-size:14px;" />
+          <input class="input" id="pwaUrlInput" type="url" placeholder="https://asdfghjkl54.github.io/ReadBible/" style="background:var(--bg);padding:8px 14px;font-size:14px;" />
           <button class="btn btn-sm" id="savePwaUrlBtn" type="button" style="background:var(--bg);">저장</button>
         </div>
       </div>
+    </div>
+
+    <div style="text-align:center;margin-top:20px;">
+      <button class="text-link-btn" id="openAdminAuthBtn" type="button" style="font-size:12.5px;">관리자 모드 로그인</button>
     </div>
   </main>
 
@@ -2242,6 +2284,24 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         <button class="btn btn-quiet" id="verseCancelBtn" type="button">취소</button>
         <button class="btn btn-primary" id="verseSaveBtn" type="button">내 말씀 저장</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Sheet: Admin Authentication Modal -->
+  <div class="sheet-backdrop hidden" id="adminAuthSheet">
+    <div class="sheet">
+      <div class="sheet-head">
+        <div class="sheet-title">관리자 인증</div>
+        <button class="text-link-btn" id="adminAuthCloseBtn" type="button">닫기</button>
+      </div>
+      <p style="margin:0 0 14px;font-size:14px;color:var(--ink-compare);line-height:1.6;">
+        기존 Supabase 관리자 비밀번호(몇도룩과 동일)를 입력하면 공유용 역본 업로드·삭제 및 관리자 주소 관리가 열립니다.
+      </p>
+      <form id="adminAuthForm" style="display:flex;gap:8px;">
+        <input class="input" id="adminPasscodeInput" type="password" placeholder="관리자 비밀번호 입력" autocomplete="current-password" style="background:var(--bg);" />
+        <button class="btn btn-primary" type="submit">인증</button>
+      </form>
+      <div id="adminAuthStatus" style="margin-top:10px;font-size:13px;color:var(--danger);"></div>
     </div>
   </div>
 
@@ -3146,42 +3206,75 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         this.persistUserData();
       }
 
-      // 2. Discover bundled bibles + custom IndexedDB bibles
+      // 2. Discover Cloud catalog bibles (Supabase Storage), bundled bibles, and IndexedDB bibles
+      let cloudRows = [];
+      if (global.ReadBibleCloud && navigator.onLine) {
+        try {
+          cloudRows = await global.ReadBibleCloud.listCloudBibles();
+        } catch {}
+      }
+
       let bundled = [];
       try {
         const res = await fetch("./BibleApp/bibles.json");
         if (res.ok) bundled = await res.json();
       } catch {
-        bundled = [
-          { key: "root:bible.json", label: "개역개정", shortLabel: "개역개정", path: "BibleApp/bible.json" },
-          { key: "bibles:킹제임스흠정역.json", label: "킹제임스흠정역", shortLabel: "흠정역", path: "BibleApp/bibles/킹제임스흠정역.json" }
-        ];
+        bundled = [];
       }
 
       const idbMetas = await idbGetAllMeta();
       const idbMap = new Map(idbMetas.map((m) => [BibleEngine.normalizeKey(m.key), m]));
 
       const merged = [];
+      const seenLabels = new Set();
+
+      // Priority 1: Cloud-hosted shared Bibles (auto-downloaded once into IndexedDB)
+      for (const c of cloudRows) {
+        const k = BibleEngine.normalizeKey(c.key);
+        const cached = idbMap.get(k);
+        merged.push({
+          key: k,
+          label: c.label,
+          shortLabel: c.short_label || BibleEngine.shortVersionLabel(c.label),
+          path: null,
+          storagePath: c.storage_path,
+          cloud: true,
+          custom: false,
+          offlineReady: !!cached
+        });
+        seenLabels.add(c.label);
+        idbMap.delete(k);
+      }
+
+      // Priority 2: Bundled local Bibles (local server / private hosting)
       for (const b of bundled) {
         const k = BibleEngine.normalizeKey(b.key);
+        if (seenLabels.has(b.label) && !idbMap.has(k)) continue;
         const cached = idbMap.get(k);
         merged.push({
           key: k,
           label: b.label,
           shortLabel: b.shortLabel || BibleEngine.shortVersionLabel(b.label),
           path: b.path,
+          storagePath: null,
+          cloud: false,
           custom: false,
           offlineReady: !!cached
         });
+        seenLabels.add(b.label);
         idbMap.delete(k);
       }
+
+      // Priority 3: Remaining IndexedDB cached/custom Bibles (works 100% offline!)
       for (const customMeta of idbMap.values()) {
         merged.push({
           key: customMeta.key,
           label: customMeta.label,
           shortLabel: customMeta.shortLabel,
           path: null,
-          custom: true,
+          storagePath: null,
+          cloud: customMeta.key.startsWith("cloud:"),
+          custom: !!customMeta.custom,
           offlineReady: true
         });
       }
@@ -3205,22 +3298,18 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         }
       }
 
-      // Preload primary + compare (if enabled), gracefully tolerating missing server JSONs
+      // Preload primary + compare (from IndexedDB or Supabase Storage or bundled path)
       try {
         await this.ensureBibleLoaded(this.userData.config.activeBibleKey);
-      } catch {
-        // Bundled file may not be hosted publicly — user can import locally into IndexedDB
-      }
+      } catch {}
       if (this.userData.config.compareEnabled && this.userData.config.compareBibleKey) {
         try {
           await this.ensureBibleLoaded(this.userData.config.compareBibleKey);
-        } catch {
-          // Ignore missing secondary server file until imported
-        }
+        } catch {}
       }
 
-      // If bundled files weren't available on the server and aren't cached, prune unavailable bundled entries
-      const available = this.biblesMeta.filter((b) => b.offlineReady || this.bibleCache.has(b.key));
+      // Keep cloud entries (downloadable on demand) + offlineReady entries; drop missing local bundled entries
+      const available = this.biblesMeta.filter((b) => b.offlineReady || b.cloud || this.bibleCache.has(b.key));
       if (available.length === 0) {
         this.biblesMeta = [];
         this.userData.config.activeBibleKey = "";
@@ -3272,19 +3361,23 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         return indexed;
       }
 
-      // 2. Fetch from static path and save permanently to IndexedDB
-      if (meta.path) {
+      // 2. Fetch from Supabase Storage (if cloud-hosted) or static path, then save permanently to IndexedDB
+      let raw = null;
+      if (meta.storagePath && global.ReadBibleCloud) {
+        raw = await global.ReadBibleCloud.fetchCloudBibleJson(meta.storagePath);
+      } else if (meta.path) {
         const encodedPath = "./" + meta.path.split("/").map(encodeURIComponent).join("/");
         const res = await fetch(encodedPath);
         if (!res.ok) throw new Error(`역본 파일 로드 실패 (${meta.label})`);
-        const raw = await res.json();
+        raw = await res.json();
+      }
+      if (raw) {
         const indexed = BibleEngine.indexBible(normKey, meta.label, raw);
         this.bibleCache.set(normKey, indexed);
         meta.offlineReady = true;
         meta.label = indexed.label;
         meta.shortLabel = indexed.shortLabel;
         this.userData.config.versionNames[normKey] = indexed.label;
-        // Cache to IndexedDB in background
         idbPut({
           key: normKey,
           label: indexed.label,
@@ -3568,11 +3661,11 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 </script>
 <script>
 /* ============================================================================
- * ReadBible — Offline-First Supabase Cloud Sync Client (Zero-dependency REST)
- * - Syncs personal reading progress, highlights, memos, widget verses & prefs
- * - NEVER uploads Bible text JSONs (local IndexedDB only -> zero copyright risk)
- * - Silently queues offline and auto-flushes when back online
- * - Supports 1-tap Magic Sync Link (#sync=...) & Scriptable bible-cloud.json export
+ * ReadBible — Offline-First Supabase Cloud Sync & Admin Catalog Client
+ * - Consumer/Share Mode (default): auto-assigns isolated personal syncKey &
+ *   downloads shared Bible JSONs once into IndexedDB (zero manual file uploads!)
+ * - Admin Mode (#admin / #admin-key=...): verified via Supabase admin-auth
+ *   Edge Function; uploads/deletes shared Bible versions in Supabase Storage
  * ============================================================================ */
 
 (function (global) {
@@ -3580,8 +3673,11 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
   const CFG_KEY = "readbible_supabase_cfg_v1";
   const DIRTY_KEY = "readbible_sync_dirty_v1";
+  const ADMIN_TOKEN_KEY = "readbible_admin_token_v1";
+  const BIBLE_BUCKET = "readbible-bibles";
 
-  // Pre-filled with user's existing Supabase project (editable anytime in UI)
+  // Built-in public Supabase endpoint (client-safe Publishable key;
+  // each user gets an isolated private syncKey, admin actions verify via Edge Function)
   const DEFAULT_SUPABASE = {
     url: "https://vhecmnzslekbytxmlgai.supabase.co",
     anonKey: "sb_publishable_Ch0ng524Wtv0t7ACWSN0fw_Y0J6lnp8"
@@ -3605,6 +3701,14 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     return null;
   }
 
+  function getBase() {
+    const saved = loadConfig();
+    if (saved && saved.url && saved.anonKey) {
+      return { url: saved.url, anonKey: saved.anonKey };
+    }
+    return { ...DEFAULT_SUPABASE };
+  }
+
   function saveConfig(cfg) {
     const norm = normalizeConfig(cfg);
     if (!norm.url || !norm.anonKey || !norm.syncKey) {
@@ -3620,6 +3724,17 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
   function clearConfig() {
     localStorage.removeItem(CFG_KEY);
     localStorage.removeItem(DIRTY_KEY);
+  }
+
+  function ensureAutoConnected() {
+    const existing = loadConfig();
+    if (existing) return { config: existing, autoCreated: false };
+    const created = saveConfig({
+      url: DEFAULT_SUPABASE.url,
+      anonKey: DEFAULT_SUPABASE.anonKey,
+      syncKey: generateSyncKey()
+    });
+    return { config: created, autoCreated: true };
   }
 
   function getDefaults() {
@@ -3654,21 +3769,69 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     }
   }
 
-  function buildHeaders(cfg) {
+  function buildHeaders(base, extra = {}) {
     return {
-      apikey: cfg.anonKey,
-      Authorization: `Bearer ${cfg.anonKey}`,
-      "Content-Type": "application/json"
+      apikey: base.anonKey,
+      Authorization: `Bearer ${base.anonKey}`,
+      ...extra
     };
   }
 
+  // --- Admin Authentication (reuses existing Supabase Edge Function `admin-auth`) ---
+  function loadAdminToken() {
+    try { return localStorage.getItem(ADMIN_TOKEN_KEY) || ""; } catch { return ""; }
+  }
+
+  function saveAdminToken(token) {
+    try { if (token) localStorage.setItem(ADMIN_TOKEN_KEY, String(token)); } catch {}
+  }
+
+  function clearAdminToken() {
+    try { localStorage.removeItem(ADMIN_TOKEN_KEY); } catch {}
+  }
+
+  async function callAdminAuth(payload) {
+    const base = getBase();
+    try {
+      const res = await fetch(`${base.url}/functions/v1/admin-auth`, {
+        method: "POST",
+        headers: buildHeaders(base, { "Content-Type": "application/json" }),
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        return { ok: false, status: res.status, error: data.error || `인증 실패 (${res.status})` };
+      }
+      return data;
+    } catch {
+      return { ok: false, networkError: true, error: "인증 서버에 연결할 수 없습니다. 네트워크를 확인해 주세요." };
+    }
+  }
+
+  async function loginAdmin(passcode) {
+    const res = await callAdminAuth({ action: "login", passcode: String(passcode || "").trim() });
+    if (res && res.ok && res.token) saveAdminToken(res.token);
+    return res;
+  }
+
+  async function verifyAdminToken(tokenOverride = null) {
+    const token = tokenOverride !== null ? tokenOverride : loadAdminToken();
+    if (!token) return { ok: false, valid: false };
+    const res = await callAdminAuth({ action: "verify", token });
+    if (res && !res.ok && !res.networkError && (res.status === 401 || res.valid === false)) {
+      clearAdminToken();
+    }
+    return res;
+  }
+
+  // --- Personal User Data Sync (RPC) ---
   async function pull(cfgOverride) {
     const cfg = cfgOverride ? normalizeConfig(cfgOverride) : loadConfig();
     if (!cfg) return null;
 
     const res = await fetch(`${cfg.url}/rest/v1/rpc/get_readbible`, {
       method: "POST",
-      headers: buildHeaders(cfg),
+      headers: buildHeaders(cfg, { "Content-Type": "application/json" }),
       body: JSON.stringify({ p_sync_key: cfg.syncKey })
     });
 
@@ -3690,14 +3853,10 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     const cfg = cfgOverride ? normalizeConfig(cfgOverride) : loadConfig();
     if (!cfg) return null;
 
-    const payload = {
-      ...userData,
-      updatedAt: new Date().toISOString()
-    };
-
+    const payload = { ...userData, updatedAt: new Date().toISOString() };
     const res = await fetch(`${cfg.url}/rest/v1/rpc/upsert_readbible`, {
       method: "POST",
-      headers: buildHeaders(cfg),
+      headers: buildHeaders(cfg, { "Content-Type": "application/json" }),
       body: JSON.stringify({ p_sync_key: cfg.syncKey, p_data: payload })
     });
 
@@ -3712,6 +3871,111 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     markDirty(false);
     const updatedAt = await res.json().catch(() => payload.updatedAt);
     return { updatedAt };
+  }
+
+  // --- Shared Bible Catalog & Storage (Admin Upload / Shared Auto-Download) ---
+  async function listCloudBibles() {
+    const base = getBase();
+    const res = await fetch(`${base.url}/rest/v1/readbible_catalog?select=*&order=sort_order.asc,updated_at.asc`, {
+      method: "GET",
+      headers: buildHeaders(base)
+    });
+    if (!res.ok) return [];
+    const rows = await res.json().catch(() => []);
+    return Array.isArray(rows) ? rows : [];
+  }
+
+  function makeStorageFileName(label) {
+    // ASCII-safe deterministic slug so Supabase Storage keys never have Korean encoding issues
+    let hash = 0;
+    for (let i = 0; i < label.length; i++) {
+      hash = ((hash << 5) - hash + label.charCodeAt(i)) | 0;
+    }
+    const hex = (hash >>> 0).toString(16);
+    const ascii = label.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 24);
+    return `${ascii || "bible"}-${hex}.json`;
+  }
+
+  async function uploadCloudBible(parsedBible, sortOrder = 100) {
+    const base = getBase();
+    const label = String(parsedBible.version || "성경").trim();
+    const shortLabel = global.BibleEngine ? global.BibleEngine.shortVersionLabel(label) : label.slice(0, 6);
+    const storagePath = makeStorageFileName(label);
+    const key = `cloud:${storagePath}`;
+    const jsonStr = JSON.stringify(parsedBible);
+    const blob = new Blob([jsonStr], { type: "application/json" });
+
+    // 1. Upload JSON to Supabase Storage bucket `readbible-bibles`
+    const upRes = await fetch(`${base.url}/storage/v1/object/${BIBLE_BUCKET}/${encodeURIComponent(storagePath)}`, {
+      method: "POST",
+      headers: buildHeaders(base, {
+        "Content-Type": "application/json",
+        "x-upsert": "true"
+      }),
+      body: blob
+    });
+
+    if (!upRes.ok) {
+      const txt = await upRes.text().catch(() => "");
+      throw new Error(`Storage 업로드 실패 (${upRes.status}): ${txt.slice(0, 120)}`);
+    }
+
+    // 2. Register in `readbible_catalog` via RPC
+    const catRes = await fetch(`${base.url}/rest/v1/rpc/upsert_readbible_catalog`, {
+      method: "POST",
+      headers: buildHeaders(base, { "Content-Type": "application/json" }),
+      body: JSON.stringify({
+        p_key: key,
+        p_label: label,
+        p_short_label: shortLabel,
+        p_storage_path: storagePath,
+        p_verse_count: Array.isArray(parsedBible.v) ? parsedBible.v.length : 0,
+        p_size_bytes: blob.size,
+        p_sort_order: sortOrder
+      })
+    });
+
+    if (!catRes.ok) {
+      const txt = await catRes.text().catch(() => "");
+      throw new Error(`카탈로그 등록 실패 (${catRes.status}): ${txt.slice(0, 120)}`);
+    }
+
+    return { key, label, shortLabel, storagePath, sizeBytes: blob.size };
+  }
+
+  async function deleteCloudBible(key, storagePath) {
+    const base = getBase();
+    // Delete catalog entry
+    await fetch(`${base.url}/rest/v1/rpc/delete_readbible_catalog`, {
+      method: "POST",
+      headers: buildHeaders(base, { "Content-Type": "application/json" }),
+      body: JSON.stringify({ p_key: key })
+    });
+    // Delete Storage object (best-effort)
+    if (storagePath) {
+      await fetch(`${base.url}/storage/v1/object/${BIBLE_BUCKET}/${encodeURIComponent(storagePath)}`, {
+        method: "DELETE",
+        headers: buildHeaders(base)
+      }).catch(() => {});
+    }
+    return true;
+  }
+
+  async function fetchCloudBibleJson(storagePath) {
+    const base = getBase();
+    const url = `${base.url}/storage/v1/object/public/${BIBLE_BUCKET}/${encodeURIComponent(storagePath)}`;
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`클라우드 역본 다운로드 실패 (${res.status})`);
+    return await res.json();
+  }
+
+  // --- URL Builders (Share vs Admin vs Personal Device Sync) ---
+  function buildShareLink() {
+    return `${location.origin}${location.pathname}`;
+  }
+
+  function buildAdminLink() {
+    return `${location.origin}${location.pathname}#admin`;
   }
 
   function buildMagicLink(cfgOverride) {
@@ -3742,14 +4006,27 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
 
   global.ReadBibleCloud = {
     getDefaults,
+    getBase,
     loadConfig,
     saveConfig,
     clearConfig,
+    ensureAutoConnected,
     generateSyncKey,
     markDirty,
     isDirty,
+    loadAdminToken,
+    saveAdminToken,
+    clearAdminToken,
+    loginAdmin,
+    verifyAdminToken,
     pull,
     push,
+    listCloudBibles,
+    uploadCloudBible,
+    deleteCloudBible,
+    fetchCloudBibleJson,
+    buildShareLink,
+    buildAdminLink,
     buildMagicLink,
     parseMagicLinkHash,
     exportScriptableConfigJson
@@ -3831,7 +4108,9 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     editingNoteKey: null,
     editingVerse: null,
     deleteConfirmId: null,
-    customFonts: []
+    customFonts: [],
+    isAdmin: false,
+    cloudCatalog: []
   };
 
   function $(id) { return document.getElementById(id); }
@@ -4046,6 +4325,56 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     }
   }
 
+  function applyAdminModeUI() {
+    const isAdmin = !!state.isAdmin && state.env === "pwa";
+    $("adminHeaderPill").classList.toggle("hidden", !isAdmin);
+    $("adminPanel").classList.toggle("hidden", !isAdmin);
+    $("adminCloudFields").classList.toggle("hidden", !isAdmin);
+    $("adminPwaUrlWrap").classList.toggle("hidden", !isAdmin);
+    $("openAdminAuthBtn").classList.toggle("hidden", isAdmin || state.env !== "pwa");
+    if (isAdmin) refreshAdminCloudBibles();
+  }
+
+  function openAdminAuthSheet() {
+    $("adminPasscodeInput").value = "";
+    $("adminAuthStatus").textContent = "";
+    $("adminAuthSheet").classList.remove("hidden");
+    setTimeout(() => $("adminPasscodeInput").focus(), 60);
+  }
+
+  function closeAdminAuthSheet() {
+    $("adminAuthSheet").classList.add("hidden");
+  }
+
+  async function refreshAdminCloudBibles() {
+    if (!window.ReadBibleCloud) return;
+    const listEl = $("adminCloudBiblesList");
+    if (!listEl) return;
+    listEl.innerHTML = '<div style="font-size:13px;color:var(--ink-muted);">공유 역본 목록 확인 중...</div>';
+    try {
+      const rows = await ReadBibleCloud.listCloudBibles();
+      state.cloudCatalog = rows;
+      if (!rows.length) {
+        listEl.innerHTML = '<div style="font-size:13px;color:var(--ink-muted);padding:6px 0;">아직 업로드된 공유 역본이 없습니다. 아래에서 성경 JSON을 올려주세요.</div>';
+        return;
+      }
+      listEl.innerHTML = rows.map((r) => {
+        const mb = r.size_bytes ? `${(r.size_bytes / (1024 * 1024)).toFixed(1)}MB` : "";
+        return `
+          <div class="toggle-row" style="padding:8px 0;">
+            <div>
+              <div style="font-weight:500;font-size:14px;">${esc(r.label)} <span class="ver-pill">${esc(r.short_label)}</span></div>
+              <div style="font-size:12px;color:var(--ink-muted);">${(r.verse_count || 0).toLocaleString()}절 ${mb ? `· ${mb}` : ""}</div>
+            </div>
+            <button class="btn btn-danger btn-sm" type="button" data-admin-del-cloud="${esc(r.key)}" data-admin-del-path="${esc(r.storage_path || "")}">삭제</button>
+          </div>
+        `;
+      }).join("");
+    } catch {
+      listEl.innerHTML = '<div style="font-size:13px;color:var(--danger);">목록 조회 실패 (supabase-setup.sql 실행 여부를 확인해 주세요)</div>';
+    }
+  }
+
   function renderCloudSyncUI() {
     const card = $("cloudSyncCard");
     if (!card || !window.ReadBibleCloud) return;
@@ -4071,15 +4400,14 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       $("cloudStatusText").textContent = "연결됨 · 오프라인 대기 중";
       $("cloudLastSync").textContent = ReadBibleCloud.isDirty() ? "미전송 변경 있음" : "동기화됨";
     } else {
-      $("cloudStatusText").textContent = "Supabase 연결됨 · 자동 동기화";
+      $("cloudStatusText").textContent = "자동 동기화 연결됨";
       $("cloudLastSync").textContent = lastCloudSyncTime ? `최근 ${lastCloudSyncTime}` : "";
     }
 
-    $("cloudConnectBtn").textContent = isConnected ? "설정 저장 및 동기화" : "연결 및 동기화";
     $("cloudSyncNowBtn").classList.toggle("hidden", !isConnected);
     $("cloudCopyLinkBtn").classList.toggle("hidden", !isConnected);
     $("cloudExportScriptableBtn").classList.toggle("hidden", !isConnected);
-    $("cloudDisconnectBtn").classList.toggle("hidden", !isConnected);
+    applyAdminModeUI();
   }
 
   async function saveState(toastMsg) {
@@ -5972,6 +6300,116 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
     });
     window.addEventListener("offline", () => renderCloudSyncUI());
 
+    // Admin Auth & Shared Bible Storage events
+    $("openAdminAuthBtn").addEventListener("click", openAdminAuthSheet);
+    $("adminAuthCloseBtn").addEventListener("click", closeAdminAuthSheet);
+    $("adminAuthSheet").addEventListener("click", (e) => {
+      if (e.target.id === "adminAuthSheet") closeAdminAuthSheet();
+    });
+
+    $("adminAuthForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!window.ReadBibleCloud) return;
+      const pass = $("adminPasscodeInput").value.trim();
+      if (!pass) return;
+      $("adminAuthStatus").textContent = "인증 확인 중...";
+      $("adminAuthStatus").style.color = "var(--ink-muted)";
+      const res = await ReadBibleCloud.loginAdmin(pass);
+      if (res && res.ok) {
+        state.isAdmin = true;
+        closeAdminAuthSheet();
+        applyAdminModeUI();
+        showToast("관리자 모드가 열렸습니다");
+      } else {
+        $("adminAuthStatus").style.color = "var(--danger)";
+        $("adminAuthStatus").textContent = (res && res.error) || "비밀번호가 올바르지 않습니다.";
+      }
+    });
+
+    $("adminLogoutBtn").addEventListener("click", () => {
+      if (window.ReadBibleCloud) ReadBibleCloud.clearAdminToken();
+      state.isAdmin = false;
+      applyAdminModeUI();
+      showToast("관리자 로그아웃됨 (공유 모드로 전환)");
+    });
+
+    $("copyShareUrlBtn").addEventListener("click", async () => {
+      if (!window.ReadBibleCloud) return;
+      const url = ReadBibleCloud.buildShareLink();
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("공유용 주소 복사됨 (지인에게 바로 보내세요)");
+      } catch {
+        prompt("공유용 주소:", url);
+      }
+    });
+
+    $("copyAdminUrlBtn").addEventListener("click", async () => {
+      if (!window.ReadBibleCloud) return;
+      const url = ReadBibleCloud.buildAdminLink();
+      try {
+        await navigator.clipboard.writeText(url);
+        showToast("관리용 주소(#admin) 복사됨");
+      } catch {
+        prompt("관리용 주소:", url);
+      }
+    });
+
+    $("adminUploadBibleInput").addEventListener("change", async (e) => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length || !window.ReadBibleCloud) return;
+      let uploaded = 0;
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        try {
+          showToast(`"${file.name}" 분석 및 서버 업로드 중...`);
+          const text = await file.text();
+          const parsed = BibleEngine.parseUploadedBibleFile(file.name, text);
+          const sortOrder = (state.cloudCatalog.length + i + 1) * 10;
+          await ReadBibleCloud.uploadCloudBible(parsed, sortOrder);
+          uploaded++;
+        } catch (err) {
+          showToast(`${file.name}: ${err.message || "업로드 실패"}`);
+        }
+      }
+      e.target.value = "";
+      if (uploaded > 0) {
+        await refreshAdminCloudBibles();
+        const boot = await backend.init();
+        state.bibles = boot.bibles;
+        state.userData = boot.userData;
+        renderVersionControls();
+        updateOfflineBadge();
+        renderWidgetTab();
+        const cur = state.userData.reading.current || { b: 0, c: 1 };
+        await loadChapter(cur.b, cur.c);
+        showToast(`${uploaded}개 공유 역본 업로드 완료!`);
+      }
+    });
+
+    $("adminCloudBiblesList").addEventListener("click", async (e) => {
+      const btn = e.target.closest("[data-admin-del-cloud]");
+      if (!btn || !window.ReadBibleCloud) return;
+      const key = btn.dataset.adminDelCloud;
+      const storagePath = btn.dataset.adminDelPath;
+      btn.disabled = true;
+      btn.textContent = "삭제 중...";
+      try {
+        await ReadBibleCloud.deleteCloudBible(key, storagePath);
+        if (backend.deleteCustomBible) await backend.deleteCustomBible(key);
+        await refreshAdminCloudBibles();
+        const boot = await backend.init();
+        state.bibles = boot.bibles;
+        state.userData = boot.userData;
+        renderVersionControls();
+        renderWidgetTab();
+        showToast("공유 역본이 삭제되었습니다");
+      } catch (err) {
+        showToast(err.message || "삭제 실패");
+        refreshAdminCloudBibles();
+      }
+    });
+
     // Onboarding multi-file bible import inside reader
     $("verseList").addEventListener("change", async (e) => {
       if (e.target.id === "onboardingBibleInput" && e.target.files && e.target.files.length) {
@@ -6104,7 +6542,36 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
       updateOfflineBadge();
       updateSearchScopeLabels();
 
-      // Check URL hash Magic Sync Link (#sync=...) or deep link (#read/18/23)
+      // 1. Handle Admin entry (#admin-key=... / #admin) & existing admin token in PWA mode
+      const rawHash = location.hash || "";
+      let openAdminPromptAfterBoot = false;
+      if (state.env === "pwa" && window.ReadBibleCloud) {
+        if (rawHash.startsWith("#admin-key=")) {
+          const pass = decodeURIComponent(rawHash.slice("#admin-key=".length)).trim();
+          history.replaceState(null, "", location.pathname + location.search);
+          if (pass) {
+            const res = await ReadBibleCloud.loginAdmin(pass);
+            if (res && res.ok) {
+              state.isAdmin = true;
+              showToast("관리자 모드로 접속되었습니다");
+            }
+          }
+        } else if (rawHash === "#admin") {
+          history.replaceState(null, "", location.pathname + location.search);
+          const v = await ReadBibleCloud.verifyAdminToken();
+          if (v && v.ok && v.valid) state.isAdmin = true;
+          else openAdminPromptAfterBoot = true;
+        } else if (ReadBibleCloud.loadAdminToken()) {
+          ReadBibleCloud.verifyAdminToken().then((v) => {
+            if (v && v.ok && v.valid) {
+              state.isAdmin = true;
+              applyAdminModeUI();
+            }
+          }).catch(() => {});
+        }
+      }
+
+      // 2. Check URL hash Magic Sync Link (#sync=...) or deep link (#read/18/23)
       const hash = location.hash || "";
       const magicCfg = (state.env === "pwa" && window.ReadBibleCloud)
         ? ReadBibleCloud.parseMagicLinkHash(hash)
@@ -6114,6 +6581,10 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         history.replaceState(null, "", location.pathname + location.search);
         await syncWithCloud({ cfg: magicCfg, forcePull: true, silent: false });
       } else {
+        // Auto-assign isolated personal syncKey for shared users (just like 몇도룩!)
+        if (state.env === "pwa" && window.ReadBibleCloud) {
+          ReadBibleCloud.ensureAutoConnected();
+        }
         const readMatch = hash.match(/^#read\/(\d+)\/(\d+)(?:\/(\d+))?/);
         if (readMatch) {
           await loadChapter(Number(readMatch[1]), Number(readMatch[2]), readMatch[3] ? Number(readMatch[3]) : null);
@@ -6125,6 +6596,12 @@ textarea.textarea:focus { box-shadow: inset 0 0 0 1.5px var(--ink); }
         if (state.env === "pwa" && window.ReadBibleCloud && ReadBibleCloud.loadConfig() && navigator.onLine) {
           syncWithCloud({ silent: true });
         }
+      }
+
+      applyAdminModeUI();
+      if (openAdminPromptAfterBoot) {
+        switchNav("widget");
+        openAdminAuthSheet();
       }
 
       // Background offline pre-cache in PWA mode so zero mobile data is needed later

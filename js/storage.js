@@ -264,42 +264,75 @@
         this.persistUserData();
       }
 
-      // 2. Discover bundled bibles + custom IndexedDB bibles
+      // 2. Discover Cloud catalog bibles (Supabase Storage), bundled bibles, and IndexedDB bibles
+      let cloudRows = [];
+      if (global.ReadBibleCloud && navigator.onLine) {
+        try {
+          cloudRows = await global.ReadBibleCloud.listCloudBibles();
+        } catch {}
+      }
+
       let bundled = [];
       try {
         const res = await fetch("./BibleApp/bibles.json");
         if (res.ok) bundled = await res.json();
       } catch {
-        bundled = [
-          { key: "root:bible.json", label: "개역개정", shortLabel: "개역개정", path: "BibleApp/bible.json" },
-          { key: "bibles:킹제임스흠정역.json", label: "킹제임스흠정역", shortLabel: "흠정역", path: "BibleApp/bibles/킹제임스흠정역.json" }
-        ];
+        bundled = [];
       }
 
       const idbMetas = await idbGetAllMeta();
       const idbMap = new Map(idbMetas.map((m) => [BibleEngine.normalizeKey(m.key), m]));
 
       const merged = [];
+      const seenLabels = new Set();
+
+      // Priority 1: Cloud-hosted shared Bibles (auto-downloaded once into IndexedDB)
+      for (const c of cloudRows) {
+        const k = BibleEngine.normalizeKey(c.key);
+        const cached = idbMap.get(k);
+        merged.push({
+          key: k,
+          label: c.label,
+          shortLabel: c.short_label || BibleEngine.shortVersionLabel(c.label),
+          path: null,
+          storagePath: c.storage_path,
+          cloud: true,
+          custom: false,
+          offlineReady: !!cached
+        });
+        seenLabels.add(c.label);
+        idbMap.delete(k);
+      }
+
+      // Priority 2: Bundled local Bibles (local server / private hosting)
       for (const b of bundled) {
         const k = BibleEngine.normalizeKey(b.key);
+        if (seenLabels.has(b.label) && !idbMap.has(k)) continue;
         const cached = idbMap.get(k);
         merged.push({
           key: k,
           label: b.label,
           shortLabel: b.shortLabel || BibleEngine.shortVersionLabel(b.label),
           path: b.path,
+          storagePath: null,
+          cloud: false,
           custom: false,
           offlineReady: !!cached
         });
+        seenLabels.add(b.label);
         idbMap.delete(k);
       }
+
+      // Priority 3: Remaining IndexedDB cached/custom Bibles (works 100% offline!)
       for (const customMeta of idbMap.values()) {
         merged.push({
           key: customMeta.key,
           label: customMeta.label,
           shortLabel: customMeta.shortLabel,
           path: null,
-          custom: true,
+          storagePath: null,
+          cloud: customMeta.key.startsWith("cloud:"),
+          custom: !!customMeta.custom,
           offlineReady: true
         });
       }
@@ -323,22 +356,18 @@
         }
       }
 
-      // Preload primary + compare (if enabled), gracefully tolerating missing server JSONs
+      // Preload primary + compare (from IndexedDB or Supabase Storage or bundled path)
       try {
         await this.ensureBibleLoaded(this.userData.config.activeBibleKey);
-      } catch {
-        // Bundled file may not be hosted publicly — user can import locally into IndexedDB
-      }
+      } catch {}
       if (this.userData.config.compareEnabled && this.userData.config.compareBibleKey) {
         try {
           await this.ensureBibleLoaded(this.userData.config.compareBibleKey);
-        } catch {
-          // Ignore missing secondary server file until imported
-        }
+        } catch {}
       }
 
-      // If bundled files weren't available on the server and aren't cached, prune unavailable bundled entries
-      const available = this.biblesMeta.filter((b) => b.offlineReady || this.bibleCache.has(b.key));
+      // Keep cloud entries (downloadable on demand) + offlineReady entries; drop missing local bundled entries
+      const available = this.biblesMeta.filter((b) => b.offlineReady || b.cloud || this.bibleCache.has(b.key));
       if (available.length === 0) {
         this.biblesMeta = [];
         this.userData.config.activeBibleKey = "";
@@ -390,19 +419,23 @@
         return indexed;
       }
 
-      // 2. Fetch from static path and save permanently to IndexedDB
-      if (meta.path) {
+      // 2. Fetch from Supabase Storage (if cloud-hosted) or static path, then save permanently to IndexedDB
+      let raw = null;
+      if (meta.storagePath && global.ReadBibleCloud) {
+        raw = await global.ReadBibleCloud.fetchCloudBibleJson(meta.storagePath);
+      } else if (meta.path) {
         const encodedPath = "./" + meta.path.split("/").map(encodeURIComponent).join("/");
         const res = await fetch(encodedPath);
         if (!res.ok) throw new Error(`역본 파일 로드 실패 (${meta.label})`);
-        const raw = await res.json();
+        raw = await res.json();
+      }
+      if (raw) {
         const indexed = BibleEngine.indexBible(normKey, meta.label, raw);
         this.bibleCache.set(normKey, indexed);
         meta.offlineReady = true;
         meta.label = indexed.label;
         meta.shortLabel = indexed.shortLabel;
         this.userData.config.versionNames[normKey] = indexed.label;
-        // Cache to IndexedDB in background
         idbPut({
           key: normKey,
           label: indexed.label,
